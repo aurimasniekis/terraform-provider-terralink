@@ -117,15 +117,34 @@ func typeDocs(linkName string, d *schema.Docs) (string, string) {
 	return desc, md
 }
 
+// deprecationText renders a deprecation as sentences, for example
+// "Has no effect. Deprecated since 1.2.0. Replacement: remove the
+// attribute. Scheduled for removal after 2.0.0."
 func deprecationText(d *schema.Deprecation) string {
-	msg := d.Message
+	parts := []string{sentence(d.Message)}
+	if d.Since != "" {
+		parts = append(parts, "Deprecated since "+d.Since+".")
+	}
 	if d.Replacement != "" {
-		msg += " Use " + d.Replacement + " instead."
+		parts = append(parts, "Replacement: "+sentence(d.Replacement))
 	}
 	if d.RemovalAfter != "" {
-		msg += " Scheduled for removal after " + d.RemovalAfter + "."
+		parts = append(parts, "Scheduled for removal after "+d.RemovalAfter+".")
 	}
-	return msg
+	return strings.Join(parts, " ")
+}
+
+// sentence ensures a final period. Case is kept: messages often start
+// with an attribute name.
+func sentence(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	if !strings.HasSuffix(s, ".") && !strings.HasSuffix(s, "!") && !strings.HasSuffix(s, "?") {
+		s += "."
+	}
+	return s
 }
 
 func attrDocs(a *schema.Attribute) (string, string) {

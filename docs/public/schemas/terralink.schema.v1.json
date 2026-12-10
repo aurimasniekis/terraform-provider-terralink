@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aurimasniekis.github.io/terraform-provider-terralink/schemas/terralink.schema.v1.json",
+  "title": "Terralink Link definition (terralink.schema/v1)",
+  "description": "Structural schema for Terralink Link definitions. Semantic rules (attribute flag combinations, default types, identity and migration references) are enforced by the Terralink validator and documented in the schema reference.",
+  "$ref": "#/$defs/Document",
+  "$defs": {
+    "Document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "link", "protocol"],
+      "properties": {
+        "format": { "const": "terralink.schema/v1" },
+        "link": { "$ref": "#/$defs/LinkInfo" },
+        "protocol": { "$ref": "#/$defs/ProtocolInfo" },
+        "resources": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/TypeID" },
+          "additionalProperties": { "$ref": "#/$defs/Resource" }
+        },
+        "data_sources": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/TypeID" },
+          "additionalProperties": { "$ref": "#/$defs/DataSource" }
+        }
+      }
+    },
+    "TypeID": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
+    "AttributeName": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "SafeInteger": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+    "LinkInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,31}$" },
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "description": "Semantic version of the contract." },
+        "summary": { "type": "string" },
+        "description_md": { "type": "string" },
+        "homepage": { "type": "string" },
+        "support": { "$ref": "#/$defs/Support" },
+        "auth_notes_md": { "type": "string" },
+        "runtime_hint": { "type": "string", "description": "Informational only: where the runtime gateway usually lives. Never used as an endpoint." }
+      }
+    },
+    "Support": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "url": { "type": "string" },
+        "contact": { "type": "string" }
+      }
+    },
+    "ProtocolInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["versions"],
+      "properties": {
+        "versions": { "type": "array", "items": { "type": "string" }, "minItems": 1, "contains": { "const": "1" } }
+      }
+    },
+    "Docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string" },
+        "description_md": { "type": "string" },
+        "category": { "type": "string" },
+        "examples": { "type": "array", "items": { "$ref": "#/$defs/Example" } },
+        "notes": { "type": "array", "items": { "$ref": "#/$defs/Note" } },
+        "see_also": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "Example": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hcl"],
+      "properties": {
+        "title": { "type": "string" },
+        "hcl": { "type": "string" }
+      }
+    },
+    "Note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "md"],
+      "properties": {
+        "kind": { "enum": ["note", "warning"] },
+        "md": { "type": "string" }
+      }
+    },
+    "Deprecation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string", "minLength": 1 },
+        "since": { "type": "string" },
+        "removal_after": { "type": "string" },
+        "replacement": { "type": "string" }
+      }
+    },
+    "Resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "lifecycle", "attributes"],
+      "properties": {
+        "docs": { "$ref": "#/$defs/Docs" },
+        "schema_version": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "identity": { "$ref": "#/$defs/Identity" },
+        "lifecycle": { "$ref": "#/$defs/Lifecycle" },
+        "attributes": { "$ref": "#/$defs/Attributes" },
+        "deprecation": { "$ref": "#/$defs/Deprecation" },
+        "migrations": { "type": "array", "items": { "$ref": "#/$defs/Migration" } },
+        "removed": { "$ref": "#/$defs/Removed" }
+      }
+    },
+    "Removed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string", "minLength": 1 },
+        "since": { "type": "string" }
+      }
+    },
+    "Identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attributes"],
+      "properties": {
+        "attributes": { "type": "array", "items": { "$ref": "#/$defs/AttributeName" } },
+        "import_id_description": { "type": "string" }
+      }
+    },
+    "Lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["update", "import"],
+      "properties": {
+        "update": { "type": "boolean" },
+        "import": { "type": "boolean" },
+        "idempotent_create": { "type": "boolean" },
+        "natural_key": { "type": "array", "items": { "$ref": "#/$defs/AttributeName" }, "description": "Reserved; rejected until supported." },
+        "read_after_write": { "type": "string", "description": "Reserved; rejected until supported." },
+        "async": { "type": "boolean", "description": "Reserved; rejected until supported." }
+      }
+    },
+    "DataSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attributes"],
+      "properties": {
+        "docs": { "$ref": "#/$defs/Docs" },
+        "attributes": { "$ref": "#/$defs/Attributes" },
+        "deprecation": { "$ref": "#/$defs/Deprecation" }
+      }
+    },
+    "Migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "ops"],
+      "properties": {
+        "from": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/MigrationOp" }, "minItems": 1 }
+      }
+    },
+    "MigrationOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "rename": { "$ref": "#/$defs/RenameOp" },
+        "drop": { "$ref": "#/$defs/DropOp" },
+        "set_default": { "$ref": "#/$defs/SetDefaultOp" }
+      }
+    },
+    "RenameOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "$ref": "#/$defs/AttributeName" },
+        "to": { "$ref": "#/$defs/AttributeName" }
+      }
+    },
+    "DropOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attribute"],
+      "properties": { "attribute": { "$ref": "#/$defs/AttributeName" } }
+    },
+    "SetDefaultOp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attribute", "value"],
+      "properties": {
+        "attribute": { "$ref": "#/$defs/AttributeName" },
+        "value": {}
+      }
+    },
+    "Attributes": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/AttributeName" },
+      "additionalProperties": { "$ref": "#/$defs/Attribute" }
+    },
+    "PrimitiveType": { "enum": ["string", "bool", "int64", "number"] },
+    "TypeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["string", "bool", "int64", "number", "list", "set", "map", "object"] },
+        "element": { "$ref": "#/$defs/TypeSpec" },
+        "fields": { "type": "object", "additionalProperties": { "$ref": "#/$defs/TypeSpec" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["list", "set", "map"] } } }, "then": { "required": ["element"] } },
+        { "if": { "properties": { "type": { "const": "object" } } }, "then": { "required": ["fields"] } }
+      ]
+    },
+    "Attribute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["string", "bool", "int64", "number", "list", "set", "map", "object", "nested"] },
+        "element": { "$ref": "#/$defs/TypeSpec" },
+        "fields": { "type": "object", "additionalProperties": { "$ref": "#/$defs/TypeSpec" } },
+        "nesting": { "enum": ["single", "list", "set", "map"] },
+        "attributes": { "$ref": "#/$defs/Attributes" },
+        "required": { "type": "boolean" },
+        "optional": { "type": "boolean" },
+        "computed": { "type": "boolean" },
+        "stable": { "type": "boolean" },
+        "sensitive": { "type": "boolean" },
+        "write_only": { "type": "boolean", "description": "Reserved; rejected until supported." },
+        "replace_on_change": { "type": "boolean" },
+        "default": { "description": "Static default. Numbers of type number are strings." },
+        "validators": { "$ref": "#/$defs/Validators" },
+        "description": { "type": "string" },
+        "description_md": { "type": "string" },
+        "example": { "type": "string" },
+        "deprecation": { "$ref": "#/$defs/Deprecation" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "enum": ["list", "set", "map"] } } }, "then": { "required": ["element"] } },
+        { "if": { "properties": { "type": { "const": "object" } } }, "then": { "required": ["fields"] } },
+        { "if": { "properties": { "type": { "const": "nested" } } }, "then": { "required": ["nesting", "attributes"] } }
+      ]
+    },
+    "Validators": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_length": { "$ref": "#/$defs/SafeInteger" },
+        "max_length": { "$ref": "#/$defs/SafeInteger" },
+        "pattern": { "type": "string", "description": "RE2 syntax." },
+        "one_of": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "one_of_docs": { "type": "object", "additionalProperties": { "type": "string" } },
+        "min": { "$ref": "#/$defs/SafeInteger" },
+        "max": { "$ref": "#/$defs/SafeInteger" },
+        "min_items": { "$ref": "#/$defs/SafeInteger" },
+        "max_items": { "$ref": "#/$defs/SafeInteger" }
+      }
+    }
+  }
+}

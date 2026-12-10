@@ -87,4 +87,5 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go run ./examples/foo-link/cmd/foo-export -out examples/foo-link/schemas/foo.schema.json
-      - run: git diff --exit-code examples/foo-link/schemas/
+      - run: go run ./examples/platform-link/cmd/platform-export -out examples/platform-link/schemas/platform.schema.json
+      - run: git diff --exit-code examples/foo-link/schemas/ examples/platform-link/schemas/

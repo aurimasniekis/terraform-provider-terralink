@@ -1,0 +1,315 @@
+{
+  "data_sources": {
+    "service": {
+      "attributes": {
+        "cpu": {
+          "computed": true,
+          "type": "number"
+        },
+        "id": {
+          "computed": true,
+          "type": "string"
+        },
+        "labels": {
+          "computed": true,
+          "element": {
+            "type": "string"
+          },
+          "type": "map"
+        },
+        "name": {
+          "required": true,
+          "type": "string"
+        },
+        "replicas": {
+          "computed": true,
+          "type": "int64"
+        },
+        "status": {
+          "computed": true,
+          "fields": {
+            "phase": {
+              "type": "string"
+            },
+            "ready_replicas": {
+              "type": "int64"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "docs": {
+        "category": "Compute",
+        "summary": "Looks up a service by name."
+      }
+    }
+  },
+  "format": "terralink.schema/v1",
+  "link": {
+    "auth_notes_md": "Send `X-Api-Key: <key>` in the provider block `headers`. The reference gateway reads the expected key from `PLATFORM_API_KEY`.",
+    "id": "platform",
+    "name": "Platform Link",
+    "summary": "Deploys services on the platform.",
+    "version": "1.0.0"
+  },
+  "protocol": {
+    "versions": [
+      "1"
+    ]
+  },
+  "resources": {
+    "service": {
+      "attributes": {
+        "allowed_cidrs": {
+          "description": "CIDR ranges allowed to connect.",
+          "element": {
+            "type": "string"
+          },
+          "optional": true,
+          "type": "set"
+        },
+        "api_key": {
+          "computed": true,
+          "description": "API key generated for the service.",
+          "sensitive": true,
+          "stable": true,
+          "type": "string"
+        },
+        "container": {
+          "attributes": {
+            "command": {
+              "description": "Command override.",
+              "element": {
+                "type": "string"
+              },
+              "optional": true,
+              "type": "list"
+            },
+            "env": {
+              "description": "Environment variables.",
+              "element": {
+                "type": "string"
+              },
+              "optional": true,
+              "type": "map"
+            },
+            "image": {
+              "description": "Image reference.",
+              "required": true,
+              "type": "string"
+            },
+            "secret_env": {
+              "description": "Secret environment variables (stored in state).",
+              "element": {
+                "type": "string"
+              },
+              "optional": true,
+              "sensitive": true,
+              "type": "map"
+            }
+          },
+          "description": "Container specification.",
+          "nesting": "single",
+          "required": true,
+          "type": "nested"
+        },
+        "cpu": {
+          "computed": true,
+          "default": "0.25",
+          "description": "CPU cores per replica (arbitrary precision).",
+          "optional": true,
+          "type": "number"
+        },
+        "health_check": {
+          "attributes": {
+            "interval": {
+              "optional": true,
+              "type": "int64"
+            },
+            "path": {
+              "required": true,
+              "type": "string"
+            }
+          },
+          "description": "Health checks (unordered).",
+          "nesting": "set",
+          "optional": true,
+          "type": "nested"
+        },
+        "id": {
+          "computed": true,
+          "description": "Service ID.",
+          "stable": true,
+          "type": "string"
+        },
+        "labels": {
+          "description": "Labels.",
+          "element": {
+            "type": "string"
+          },
+          "optional": true,
+          "type": "map"
+        },
+        "legacy_mode": {
+          "deprecation": {
+            "message": "legacy_mode has no effect",
+            "replacement": "remove the attribute",
+            "since": "1.0.0"
+          },
+          "description": "Old runtime compatibility.",
+          "optional": true,
+          "type": "bool"
+        },
+        "name": {
+          "description": "Unique service name. Changing it replaces the service.",
+          "replace_on_change": true,
+          "required": true,
+          "type": "string",
+          "validators": {
+            "pattern": "^[a-z][a-z0-9-]{0,62}$"
+          }
+        },
+        "owner": {
+          "description": "Owning team.",
+          "fields": {
+            "email": {
+              "type": "string"
+            },
+            "team": {
+              "type": "string"
+            }
+          },
+          "optional": true,
+          "type": "object"
+        },
+        "ports": {
+          "description": "Exposed ports, in order.",
+          "element": {
+            "type": "int64"
+          },
+          "optional": true,
+          "type": "list",
+          "validators": {
+            "max_items": 8,
+            "min_items": 1
+          }
+        },
+        "public": {
+          "computed": true,
+          "default": false,
+          "description": "Expose the service publicly.",
+          "optional": true,
+          "type": "bool"
+        },
+        "replicas": {
+          "computed": true,
+          "default": 2,
+          "description": "Number of replicas.",
+          "optional": true,
+          "type": "int64",
+          "validators": {
+            "max": 50,
+            "min": 0
+          }
+        },
+        "route": {
+          "attributes": {
+            "path_prefix": {
+              "required": true,
+              "type": "string"
+            },
+            "weight": {
+              "optional": true,
+              "type": "int64"
+            }
+          },
+          "description": "Routes by host name.",
+          "nesting": "map",
+          "optional": true,
+          "type": "nested"
+        },
+        "status": {
+          "computed": true,
+          "description": "Runtime status reported by the platform.",
+          "fields": {
+            "phase": {
+              "type": "string"
+            },
+            "ready_replicas": {
+              "type": "int64"
+            }
+          },
+          "type": "object"
+        },
+        "tier": {
+          "computed": true,
+          "default": "standard",
+          "description": "Service tier.",
+          "optional": true,
+          "type": "string",
+          "validators": {
+            "one_of": [
+              "standard",
+              "premium"
+            ],
+            "one_of_docs": {
+              "premium": "Dedicated hosts.",
+              "standard": "Shared hosts."
+            }
+          }
+        },
+        "volume": {
+          "attributes": {
+            "mount_path": {
+              "required": true,
+              "type": "string"
+            },
+            "name": {
+              "required": true,
+              "type": "string"
+            },
+            "read_only": {
+              "computed": true,
+              "default": false,
+              "optional": true,
+              "type": "bool"
+            },
+            "size_gb": {
+              "required": true,
+              "type": "int64",
+              "validators": {
+                "min": 1
+              }
+            }
+          },
+          "description": "Mounted volumes.",
+          "nesting": "list",
+          "optional": true,
+          "type": "nested"
+        }
+      },
+      "docs": {
+        "category": "Compute",
+        "description_md": "Deploys a **service**: a container with replicas, volumes, network exposure and labels.",
+        "examples": [
+          {
+            "hcl": "resource \"terralink_platform_service\" \"web\" {\n  name     = \"web\"\n  replicas = 3\n  container = {\n    image = \"nginx:1.27\"\n  }\n}\n",
+            "title": "Web service"
+          }
+        ],
+        "summary": "A deployed service on the platform."
+      },
+      "identity": {
+        "attributes": [
+          "id"
+        ],
+        "import_id_description": "the service ID, for example svc-0123456789ab"
+      },
+      "lifecycle": {
+        "idempotent_create": true,
+        "import": true,
+        "update": true
+      }
+    }
+  }
+}

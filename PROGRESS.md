@@ -10,7 +10,7 @@ _Last updated: 2026-12-10_
 |---|---|
 | M0: foundations and spikes | ✅ Done. Spikes ran against Terraform 1.17. The contract design was revised: private state → `terralink_contract` attribute (ADR 0004). |
 | M1: vertical slice | ✅ Done locally. CI workflows are written but have **not run on GitHub** yet (nothing is pushed). |
-| M2: schema completeness | 🟡 Partly done. The schema model, validators, nested and collection types, defaults, deprecation, canonical digest and fuzzing exist. Acceptance coverage of nested and collection types, JSON Schema, and the canonicalization spec are not done. |
+| M2: schema completeness | ✅ Done. Every attribute kind and nesting mode, defaults, validators, sensitive and deprecated attributes are verified through Terraform with Platform Link. JSON Schema, canonicalization spec and cross-implementation vectors are published. |
 | M3: protocol robustness | 🟡 Partly done. The retry policy and its tests are done. Async operations, natural-key recovery, read-after-write, optimistic concurrency, the failure-injection gateway, the conformance runner and OpenAPI are not started. |
 | M4: SDK reach | 🟡 Partly done. `http.Handler` and `Dispatch` are implemented. fasthttp and fiber adapter modules, tested framework examples, and the Platform Link are not started. |
 | M5: evolution | 🟡 Partly done. Declarative `UpgradeState` migrations and `MoveState` across prefixes are verified. `terralink diff`, write-only attributes, resource identity and upgrade guides are not started. |
@@ -43,6 +43,12 @@ _Last updated: 2026-12-10_
 | Canonical digest independent of formatting; strict parsing | `sdk/schema` tests and fuzz targets (`FuzzParse` ran for 15 s locally with no failures) |
 | Declarative state migration (rename and drop) with an empty plan after the upgrade | `TestAccDeclarativeStateUpgrade`. A mutation check confirmed it fails without the rename. |
 | Prefix change through a `moved` block: no replacement, remote object untouched (Terraform ≥ 1.8) | e2e `TestPrefixChangeWithMovedBlock` |
+| Nested single, list, set and map; list, set, map and object types; set reordering is not a diff; 27-digit numbers round-trip exactly; defaults of every kind; nested and collection validators; nested drift; import | `TestAccPlatformServiceFullSchema`, `TestAccPlatformServiceDefaults` |
+| Deprecated attributes warn in Terraform | Manual run of `examples/platform-link/terraform` ("Attribute Deprecated") and `TestDeprecationText` |
+| Two Links from one gateway mounted under a path prefix, with service-owned API-key auth | Manual run of `examples/platform-link/terraform` |
+| Optimistic concurrency through private state | `examples/platform-link/platformlink` `TestOptimisticConcurrency` |
+| JSON Schema matches the Go model and accepts every SDK-produced document | `sdk/schema` `TestJSONSchemaMatchesGoTypes`, `examples` `TestExampleDocumentsMatchJSONSchema` |
+| Canonical JSON matches hand-written RFC 8785 vectors; lone surrogates rejected | `sdk/schema` `TestCanonicalVectors` |
 | Example walkthrough (apply, import, wrong token, destroy) | Manual run recorded in `examples/foo-link/README.md` |
 
 ### Compatibility actually run

@@ -1,0 +1,105 @@
+{
+  "description": "Terralink canonical JSON (RFC 8785 subset) test vectors. 'input' and 'canonical' are JSON texts; 'digest' is sha256 over the UTF-8 bytes of 'canonical'. Vectors with 'error' must be rejected; the value is a substring of the Go SDK's message.",
+  "vectors": [
+    {
+      "name": "key ordering",
+      "input": "{\"b\":1,\"a\":2}",
+      "canonical": "{\"a\":2,\"b\":1}",
+      "digest": "sha256:d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+    },
+    {
+      "name": "whitespace removed",
+      "input": "{ \"a\" : [ 1 , 2 ] ,\n \"b\" : { } }",
+      "canonical": "{\"a\":[1,2],\"b\":{}}",
+      "digest": "sha256:8c547cce7ccb1b89359479c0b71a0a4b62acfc54a2b2780fd34aaeb75f9e44b7"
+    },
+    {
+      "name": "nested objects ordered",
+      "input": "{\"z\":{\"y\":1,\"x\":2},\"a\":[]}",
+      "canonical": "{\"a\":[],\"z\":{\"x\":2,\"y\":1}}",
+      "digest": "sha256:b7d734eedb780bfd75797213ee1d0a9f02912f17cdfe6b6d5d783df10e36c0c3"
+    },
+    {
+      "name": "literals",
+      "input": "[true,false,null]",
+      "canonical": "[true,false,null]",
+      "digest": "sha256:4d0f18de2133118249c26acc481838d4f6bb6bc1de882d99abbd19ae9397e8df"
+    },
+    {
+      "name": "safe integer range",
+      "input": "[-9007199254740991,0,9007199254740991]",
+      "canonical": "[-9007199254740991,0,9007199254740991]",
+      "digest": "sha256:96800f711edd6780b27c203b227a9d77227df8fd906a5236c3a17b6dea82d193"
+    },
+    {
+      "name": "negative zero",
+      "input": "[-0]",
+      "canonical": "[0]",
+      "digest": "sha256:d0bca111f8628137adc4c16f123496dcdd1d590d06cb5d9acd68b39fe656fb97"
+    },
+    {
+      "name": "string escapes",
+      "input": "{\"s\":\"\\u00e9\\u0001\\n\\t\\b\\f\\r<>&\\\"\\\\\\/\\u2028\\u007f\"}",
+      "canonical": "{\"s\":\"é\\u0001\\n\\t\\b\\f\\r<>&\\\"\\\\/ \"}",
+      "digest": "sha256:3e77a7a54c814c46686753bcb45b2dc2f38f77a288758b0d9a631093c66778cc"
+    },
+    {
+      "name": "utf-16 key order",
+      "input": "{\"\\ue000\":1,\"\\ud83d\\ude00\":2,\"a\":3}",
+      "canonical": "{\"a\":3,\"😀\":2,\"\":1}",
+      "digest": "sha256:84495633024b0992798250783e7ccb01ab2875649ab22f353f14c0d6a8389fc2"
+    },
+    {
+      "name": "surrogate pair",
+      "input": "{\"s\":\"\\ud83d\\ude00\"}",
+      "canonical": "{\"s\":\"😀\"}",
+      "digest": "sha256:f9949e1006d1ca22bc0b60ea94f09779f11a8f0a29bae250fc7ab313d879f5e7"
+    },
+    {
+      "name": "control characters",
+      "input": "{\"s\":\"\\u001f\\u0000\"}",
+      "canonical": "{\"s\":\"\\u001f\\u0000\"}",
+      "digest": "sha256:46f3babd6bc68e6d0d28944c68d568cb2df47da081998ba38ef17df5de29d79e"
+    },
+    {
+      "name": "duplicate key",
+      "input": "{\"a\":1,\"a\":2}",
+      "error": "duplicate"
+    },
+    {
+      "name": "duplicate key after unescaping",
+      "input": "{\"\\u0061\":1,\"a\":2}",
+      "error": "duplicate"
+    },
+    {
+      "name": "decimal",
+      "input": "{\"a\":1.5}",
+      "error": "not an integer"
+    },
+    {
+      "name": "exponent",
+      "input": "{\"a\":1e2}",
+      "error": "not an integer"
+    },
+    {
+      "name": "unsafe integer",
+      "input": "{\"a\":9007199254740992}",
+      "error": "not an integer"
+    },
+    {
+      "name": "trailing data",
+      "input": "{\"a\":1} {}",
+      "error": "unexpected data"
+    },
+    {
+      "name": "lone high surrogate",
+      "input": "{\"s\":\"\\ud800\"}",
+      "error": "surrogate"
+    },
+    {
+      "name": "lone low surrogate",
+      "input": "{\"s\":\"\\udc00x\"}",
+      "error": "surrogate"
+    }
+  ]
+}

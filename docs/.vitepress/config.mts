@@ -35,7 +35,10 @@ export default defineConfig({
       },
       {
         text: 'Reference',
-        items: [{ text: 'Protocol v1', link: '/reference/protocol' }],
+        items: [
+          { text: 'Protocol v1', link: '/reference/protocol' },
+          { text: 'Canonical form and digest', link: '/reference/canonical-json' },
+        ],
       },
       {
         text: 'Architecture',

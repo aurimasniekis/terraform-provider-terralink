@@ -12,7 +12,7 @@ A Link's schema is a JSON document. The Go SDK generates it from `link.New` and 
 }
 ```
 
-A complete example is [`examples/foo-link/schemas/foo.schema.json`](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/examples/foo-link/schemas/foo.schema.json).
+The structure is also published as a [JSON Schema](/schemas/terralink.schema.v1.json), and the digest rules are specified in [Canonical form and digest](../reference/canonical-json.md). A complete example is [`examples/foo-link/schemas/foo.schema.json`](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/examples/foo-link/schemas/foo.schema.json).
 
 ## Parsing rules
 
