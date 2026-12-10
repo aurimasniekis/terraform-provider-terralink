@@ -330,3 +330,92 @@ resource "terralink_foo_widget" "a" {
 	w.mustRun([]string{"TERRALINK_OFFLINE=1"}, "apply", "-auto-approve", "-input=false")
 	w.mustRun([]string{"TERRALINK_CACHE=readonly"}, "destroy", "-auto-approve", "-input=false")
 }
+
+// Changing the type prefix is a refactor, not a replacement: a moved block
+// carries state from tl_foo_widget to terralink_foo_widget through
+// MoveState, and the remote object is untouched.
+func TestPrefixChangeWithMovedBlock(t *testing.T) {
+	requireTerraform(t, 1, 8, "moved blocks across resource types")
+	store := foolink.NewStore()
+	frozen, _ := foolink.New(store)
+	url := gatewayFor(t, frozen)
+	hcl := func(prefix string) string {
+		return fmt.Sprintf("terralink {\n  version = 1\n  prefix  = %q\n}\n\nlink \"foo\" {\n  source = \"%s/terralink/v1/links/foo/schema\"\n}\n", prefix, url)
+	}
+	w := newWorkspace(t, map[string]string{
+		"terralink.hcl": hcl("tl"),
+		"main.tf": requiredTL + fmt.Sprintf(`
+provider "tl" {
+  endpoint = %q
+}
+resource "tl_foo_widget" "a" {
+  name   = "moved"
+  region = "eu-west"
+}
+`, url),
+	})
+	w.mustRun(nil, "apply", "-auto-approve", "-input=false")
+	ids := store.IDs()
+	if len(ids) != 1 {
+		t.Fatalf("widgets: %v", ids)
+	}
+
+	if err := os.WriteFile(filepath.Join(w.dir, "terralink.hcl"), []byte(hcl("terralink")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(w.dir, "main.tf"), []byte(fmt.Sprintf(`
+terraform {
+  required_providers {
+    terralink = { source = "placeholder/terralink" }
+  }
+}
+provider "terralink" {
+  endpoint = %q
+}
+resource "terralink_foo_widget" "a" {
+  name   = "moved"
+  region = "eu-west"
+}
+moved {
+  from = tl_foo_widget.a
+  to   = terralink_foo_widget.a
+}
+`, url)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := w.mustRun(nil, "plan", "-input=false", "-no-color")
+	if !strings.Contains(out, "has moved to terralink_foo_widget.a") || !strings.Contains(out, "0 to add, 0 to change, 0 to destroy") {
+		t.Fatalf("expected a pure move:\n%s", out)
+	}
+	w.mustRun(nil, "apply", "-auto-approve", "-input=false")
+	if got := strings.TrimSpace(w.mustRun(nil, "state", "list")); got != "terralink_foo_widget.a" {
+		t.Fatalf("state list = %q", got)
+	}
+	if now := store.IDs(); len(now) != 1 || now[0] != ids[0] {
+		t.Fatalf("remote object changed: before %v after %v", ids, now)
+	}
+	w.mustRun(nil, "destroy", "-auto-approve", "-input=false")
+}
+
+// requireTerraform skips the test on Terraform versions older than
+// major.minor.
+func requireTerraform(t *testing.T, major, minor int, feature string) {
+	t.Helper()
+	out, err := exec.Command(terraformBin, "version", "-json").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Version string `json:"terraform_version"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
+		t.Fatal(err)
+	}
+	var gotMajor, gotMinor int
+	if _, err := fmt.Sscanf(v.Version, "%d.%d", &gotMajor, &gotMinor); err != nil {
+		t.Fatalf("parsing terraform version %q: %v", v.Version, err)
+	}
+	if gotMajor < major || (gotMajor == major && gotMinor < minor) {
+		t.Skipf("%s needs Terraform >= %d.%d; have %s", feature, major, minor, v.Version)
+	}
+}

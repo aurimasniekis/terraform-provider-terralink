@@ -16,4 +16,4 @@ Type names such as `terralink_foo_widget` are long. Teams also want a short, bra
 ## Consequences
 
 - A mismatch between the prefix and the local name is reported by Terraform ("Invalid resource type") before the provider is contacted, so troubleshooting documentation covers it.
-- Changing the prefix is supported with `moved` blocks (`MoveState`).
+- Changing the prefix is supported with `moved` blocks (`MoveState`, Terraform ≥ 1.8): change `prefix`, rename the types in configuration, and add `moved { from = tl_foo_widget.a  to = terralink_foo_widget.a }`. The plan shows a pure move.

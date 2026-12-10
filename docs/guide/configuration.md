@@ -40,7 +40,7 @@ link "platform" {
 | Argument | Description |
 |---|---|
 | `version` | File format version. Must be `1`. |
-| `prefix` | Type-name prefix: `^[a-z][a-z0-9]{0,31}$`, without underscores. Types are named `<prefix>_<link>_<type>`. The `required_providers` local name **must** equal the prefix. |
+| `prefix` | Type-name prefix: `^[a-z][a-z0-9]{0,31}$`, without underscores. Types are named `<prefix>_<link>_<type>`. The `required_providers` local name **must** equal the prefix. To change it later without recreating anything, add `moved` blocks from the old type names to the new ones (Terraform ≥ 1.8). |
 
 ### `link "<id>"` block
 
