@@ -1,7 +1,7 @@
 # Project status
 
 ::: danger Not production-ready yet
-TerraLink is **pre-release**. The engineering work is complete and verified on one machine, but the project has not been released, reviewed independently, or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+TerraLink is **pre-release**. The engineering work is complete and verified locally and in CI, but the project has not been released, reviewed independently, or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 :::
 
 This page summarises the [readiness report](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/READINESS.md). The report has the full evidence for each criterion, and it is updated whenever a criterion changes.
@@ -9,6 +9,8 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 ## What is verified
 
 - **Every design guarantee has a named, passing test.** The guarantees include: a frozen snapshot, cache hits without network access, pins checked on every cache hit, saved plans rejected after a contract change, partial initialisation exposing no types, and credentials never logged or stored. Key tests were mutation-checked: they fail when the protection is removed.
+- **CI on Linux, macOS and Windows.** The CI workflow passed on `main` (2026-12-10) on all three systems, with unit tests on each and acceptance tests on Terraform 1.17 (plus the full six-version matrix on Linux).
+- **Published docs.** The documentation site is deployed to GitHub Pages by the docs workflow on `main` (2026-12-10).
 - **Real Terraform.** The acceptance and end-to-end suites pass on Terraform 1.6.6, 1.8.5, 1.10.5, 1.11.4, 1.12.2 and 1.17.0. Write-only attributes were exercised on 1.11 and resource identity on 1.12, the first versions with those features.
 - **Soak test.** A 20-minute run through Terraform made 50,352 gateway requests with 2,334 injected failures (unavailable, rate-limited and lost responses). It produced no duplicate or lost objects, no drift and no leaks.
 - **Security.** A [threat model](../architecture/threat-model.md) ties every control to a test. `govulncheck` reports no reachable vulnerabilities in any module.
@@ -19,21 +21,18 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 
 | Criterion | Status |
 |---|---|
-| CI on Linux, macOS and Windows | Configured, but has not run yet. Everything above ran on macOS. |
-| Signed release on the Terraform Registry | Waiting for a signing key and the Registry setup |
+| Signed release on the Terraform Registry | Signing key and secrets are configured; waiting for the first signed release and the Registry listing |
 | SDK and adapter modules tagged | Waiting for the first release |
-| Documentation published | This site. Its first deployment comes with the first push. |
 | Independent security review | Not done |
 | Outside review of protocol v1 and `terralink.schema/v1` before 1.0 | Not done |
 | A real (non-example) Link in production | Not yet |
 
 ## Road to 1.0
 
-1. **First CI run.** Fix whatever Linux and Windows reveal.
-2. **`v0.1.0`.** A signed Registry release, with the SDK tagged `sdk/v0.1.0`.
-3. **Pilot.** At least one real service Link used by a real team. Feedback on the protocol and schema format.
-4. **Review.** An independent security review of the provider and protocol.
-5. **`v1.0.0`.** Protocol v1 and `terralink.schema/v1` declared stable, with compatibility guarantees from then on.
+1. **`v0.1.0`.** A signed Registry release, with the SDK tagged `sdk/v0.1.0`.
+2. **Pilot.** At least one real service Link used by a real team. Feedback on the protocol and schema format.
+3. **Review.** An independent security review of the provider and protocol.
+4. **`v1.0.0`.** Protocol v1 and `terralink.schema/v1` declared stable, with compatibility guarantees from then on.
 
 ## Known limitations
 
