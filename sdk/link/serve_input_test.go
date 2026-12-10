@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
@@ -60,5 +61,16 @@ func TestMistypedInputIsInvalidArgument(t *testing.T) {
 		Planned: json.RawMessage(`{"n":"x","cpu":1.5,"tags":["a"]}`)})
 	if err != nil {
 		t.Fatalf("valid request rejected: %v", err)
+	}
+}
+
+func TestRateLimitedCarriesRetryAfter(t *testing.T) {
+	e := link.RateLimited(7*time.Second, "slow down")
+	d, pe := link.AsProtocolError(e)
+	if pe.Code != protocol.CodeRateLimited || pe.RetryAfter != 7*time.Second || d.Code != protocol.CodeRateLimited {
+		t.Fatalf("got %+v %+v", d, pe)
+	}
+	if protocol.StatusForCode(pe.Code) != 429 {
+		t.Fatal("rate_limited must map to 429")
 	}
 }

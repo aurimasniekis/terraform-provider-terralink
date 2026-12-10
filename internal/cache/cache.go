@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -68,22 +69,29 @@ func Fingerprint(source, pin string) string {
 // Read loads the cache file. A missing file yields an empty cache. Any
 // other problem returns an error wrapping ErrCorrupt (or an I/O error).
 func Read(path string) (*File, error) {
-	info, err := os.Stat(path)
+	// Open once and inspect the opened file, so the checks apply to what
+	// is actually read (a FIFO or device would block or never end).
+	fh, err := os.OpenFile(path, os.O_RDONLY|openFlags, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return New(), nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	defer fh.Close()
+	info, err := fh.Stat()
+	if err != nil {
+		return nil, err
+	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%w: %s is not a regular file", ErrCorrupt, path)
 	}
-	if info.Size() > MaxFileBytes {
-		return nil, fmt.Errorf("%w: %s is larger than %d bytes", ErrCorrupt, path, MaxFileBytes)
-	}
-	b, err := os.ReadFile(path)
+	b, err := io.ReadAll(io.LimitReader(fh, MaxFileBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(b) > MaxFileBytes {
+		return nil, fmt.Errorf("%w: %s is larger than %d bytes", ErrCorrupt, path, MaxFileBytes)
 	}
 	var f File
 	dec := json.NewDecoder(bytes.NewReader(b))

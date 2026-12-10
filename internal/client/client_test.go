@@ -168,3 +168,24 @@ func asError(err error, target **Error) bool {
 	}
 	return ok
 }
+
+// A gateway cannot exhaust provider memory with an endless or huge body.
+func TestOversizedResponseIsRejected(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"state":{"id":"`))
+		chunk := []byte(strings.Repeat("a", 1<<20))
+		for range MaxResponseBytes/len(chunk) + 2 {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+		_, _ = w.Write([]byte(`"}}`))
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL)
+	_, err := c.Resource(context.Background(), "read", "widget", protocol.OpRead, &protocol.ResourceRequest{}, false)
+	if err == nil || !strings.Contains(err.Error(), "large") {
+		t.Fatalf("err = %v, want a size error", err)
+	}
+}

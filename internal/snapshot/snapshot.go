@@ -192,7 +192,7 @@ func build(ctx context.Context, cfg *defs.Config, opts Options) (*Snapshot, erro
 			pending = append(pending, l)
 			continue
 		}
-		p, ok, err := cf.Lookup(l.ID, cache.Fingerprint(source.Describe(l), l.Digest))
+		p, ok, err := lookupPinned(cf, l)
 		if err != nil {
 			if st.offline || st.readonly {
 				return nil, err
@@ -251,6 +251,22 @@ func build(ctx context.Context, cfg *defs.Config, opts Options) (*Snapshot, erro
 	return snap, nil
 }
 
+// lookupPinned returns the cache entry for l if it was made for l's source
+// and pin and, when l is pinned, actually has the pinned digest. The
+// fingerprint only says which source and pin the entry was made for; the
+// pin is what the user trusts, so an entry rewritten consistently (document
+// and digest together) must not pass.
+func lookupPinned(cf *cache.File, l *defs.Link) (*schema.Parsed, bool, error) {
+	p, ok, err := cf.Lookup(l.ID, cache.Fingerprint(source.Describe(l), l.Digest))
+	if err != nil || !ok {
+		return nil, false, err
+	}
+	if l.Digest != "" && p.Digest != l.Digest {
+		return nil, false, fmt.Errorf("%w: entry %q has digest %s, but terralink.hcl pins %s", cache.ErrCorrupt, l.ID, p.Digest, l.Digest)
+	}
+	return p, true, nil
+}
+
 // resolvePending fetches missing entries under the cross-process lock. After
 // taking the lock it re-reads the cache, because another provider process
 // may have resolved the same Links meanwhile; using its entries keeps all
@@ -270,7 +286,7 @@ func resolvePending(ctx context.Context, opts Options, cachePath string, cf *cac
 	for _, l := range pending {
 		fp := cache.Fingerprint(source.Describe(l), l.Digest)
 		if !st.all && !st.refresh[l.ID] {
-			if p, ok, _ := cf.Lookup(l.ID, fp); ok {
+			if p, ok, _ := lookupPinned(cf, l); ok {
 				resolved[l.ID], origins[l.ID] = p, OriginCache
 				continue
 			}

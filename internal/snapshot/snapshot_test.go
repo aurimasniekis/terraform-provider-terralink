@@ -16,6 +16,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/cache"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/snapshot"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
 // schemaHost serves a Link schema whose version can be switched at runtime,
@@ -406,4 +407,39 @@ func joinWarnings(ws []snapshot.Warning) string {
 		b.WriteString(w.String() + "\n")
 	}
 	return b.String()
+}
+
+// A pinned Link cannot be swapped by rewriting .terralink.cache
+// consistently (document and digest together), for example in a pull
+// request: the pin is checked on every cache hit.
+func TestPinHoldsAgainstConsistentlyRewrittenCache(t *testing.T) {
+	v1, v2 := frozenVersion(t, "1.0.0"), frozenVersion(t, "2.0.0")
+	host := newSchemaHost(t, v1)
+	dir := project(t, fmt.Sprintf(`link "foo" {
+  source = "%s/foo.json"
+  digest = %q
+}`, host.srv.URL, v1.Digest()))
+	mustLoad(t, dir, env{})
+	cachePath := filepath.Join(dir, cache.FileName)
+
+	cf, err := cache.Read(cachePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := schema.Parse(v2.Pretty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := cf.Links["foo"]
+	cf.Put("foo", e.Source, e.Fingerprint, p) // same fingerprint, other contract
+	if err := cache.Write(cachePath, cf); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := load(t, dir, env{snapshot.EnvOffline: "1"}); err == nil || !strings.Contains(err.Error(), "pins") {
+		t.Fatalf("offline load accepted a cache entry that contradicts the pin: %v", err)
+	}
+	s := mustLoad(t, dir, env{})
+	if digestOf(t, s) != v1.Digest() {
+		t.Fatalf("snapshot uses %s, want the pinned %s", digestOf(t, s), v1.Digest())
+	}
 }

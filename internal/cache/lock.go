@@ -59,5 +59,8 @@ func lockDir() (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create lock directory: %w", err)
 	}
+	if err := checkLockDir(dir); err != nil {
+		return "", err
+	}
 	return dir, nil
 }

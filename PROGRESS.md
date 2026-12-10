@@ -14,7 +14,7 @@ _Last updated: 2026-12-10_
 | M3: protocol robustness | ✅ Done. Covers retries, idempotent creates, asynchronous operations with timeout and resume, natural-key recovery, read-after-write, cancellation, a fault-injection middleware, the black-box conformance suite and CLI, and an OpenAPI 3.1 description. Each item is verified with Terraform or the reference gateways. |
 | M4: SDK reach | ✅ Done locally. Covers `http.Handler`, `Dispatch`, the fasthttp and Fiber v3 adapter modules, and tested mounts for net/http, chi, gorilla/mux, gin and Echo v5 behind service-owned auth middleware. Also `linktest.Conformance`, observer hooks with a runnable example, and the Foo and Platform reference Links. The adapter modules depend on the SDK through a `replace` until it is tagged. |
 | M5: evolution | ✅ Done. Covers `terralink diff` (breaking-change detection), declarative migrations, tombstones, multi-contract gateways, `MoveState` across prefixes, write-only attributes (Terraform 1.11+) and resource identity with import by identity (Terraform 1.12+), plus authoring and upgrade guides. |
-| M6: security and operations | 🟡 Partly done. See [SECURITY.md](SECURITY.md) for the implemented model. A threat-model document, benchmarks and an SSRF test suite are not done. |
+| M6: security and operations | ✅ Done locally. Covers the [threat model](docs/architecture/threat-model.md) (each control is tied to a test), the SSRF guard for schema-fetch redirects, pin enforcement on cache hits, cache file hardening, end-to-end credential redaction at TRACE, and benchmarks. No independent security review has been done. |
 | M7: docs and release | 🟡 Partly done. The docs site builds. GoReleaser, signing, registry manifest, versioned docs and generated per-Link reference pages are not started. |
 | M8: RC and GA | ⬜ Not started |
 
@@ -57,7 +57,7 @@ _Last updated: 2026-12-10_
 | An eventually consistent read within `read_after_write` is retried rather than dropping the resource | `TestAccReadAfterWrite`. A mutation check confirmed it fails without the setting. |
 | Cancellation stops in-flight requests and backoff immediately, and is not retried | `internal/client` `TestCancellation*` |
 | Mistyped request values are rejected as `invalid_argument` at the gateway | `sdk/link` `TestMistypedInputIsInvalidArgument` (found by the conformance suite) |
-| Foo, Platform and the test Ops gateways pass the conformance suite, and three deliberately broken gateways fail it | `internal/conformance` tests, `cmd/terralink` `TestConformanceCommand` |
+| Foo, Platform and the test Ops gateways pass the conformance suite, and three deliberately broken gateways fail it | `sdk/conformance` tests, `cmd/terralink` `TestConformanceCommand` |
 | The OpenAPI document matches the wire types and the gateway's routes, in both directions | `sdk/protocol` `TestOpenAPIMatchesTypes`, `sdk/gateway` `TestOpenAPIRoutesAreServed` |
 | The fasthttp and Fiber v3 adapters pass conformance (Fiber mounted in a group with middleware), Link handlers can reach the framework context, and the body limit holds | `sdk/adapters/fasthttp`, `sdk/adapters/fiber` tests (`-race`) |
 | net/http, chi, gorilla/mux, gin and Echo v5 mounts pass conformance behind the service's own API-key middleware, which also guards discovery | `sdk/adapters/examples` `TestFrameworkMounts`. A mutation check (gin mount without prefix stripping) fails it. |
@@ -68,6 +68,11 @@ _Last updated: 2026-12-10_
 | Resource identity is recorded and kept across updates, and import works by identity and by ID (Terraform 1.12+) | `TestAccResourceIdentity`. A mutation check confirmed the identity import path is exercised. |
 | Identity is advertised only for immutable identity attributes; state without stored identity keeps working | `TestIdentityOnlyWhenImmutable`; the full acceptance suite on 1.10.5 and 1.6.6 (which found and now covers the vanished-resource path) |
 | Gateways can read an object from its identity attributes alone | conformance check, which found two defects in the test Ops Link |
+| A public schema source cannot redirect the fetch to loopback, private, link-local or CGNAT addresses; the check is on the dialled address | `internal/source` `TestRedirectFromPublicToPrivateIsRefused`, `TestIsPublic`. A mutation check confirmed it fails without the guard. |
+| A pinned Link cannot be swapped by a consistently rewritten `.terralink.cache` (document and digest changed together), online or offline | `TestPinHoldsAgainstConsistentlyRewrittenCache`. A mutation check confirmed it fails without the check. |
+| The cache reader rejects FIFOs without blocking and rejects oversized or unknown-format files; the writer refuses symlinks | `internal/cache` tests |
+| Runtime and schema-fetch tokens never appear in Terralink's TRACE log lines, command output, state or the cache, including when authentication fails | e2e `TestCredentialsAreNeverLoggedOrStored` |
+| Oversized gateway responses are rejected | `internal/client` `TestOversizedResponseIsRejected` |
 | Example walkthrough (apply, import, wrong token, destroy) | Manual run recorded in `examples/foo-link/README.md` |
 
 ### Compatibility actually run
@@ -78,6 +83,16 @@ _Last updated: 2026-12-10_
 | macOS, Terraform **1.10.5** and **1.6.6** | Acceptance and e2e tests pass. On 1.6 the `moved` test is skipped (it needs 1.8). |
 | Linux and Windows | Test binaries **compile** (`GOOS=… go test -c`). They have **not been run**. |
 | OpenTofu | Not tested |
+
+### Benchmarks (macOS, Apple M1 Max, Go 1.27.2; indicative only)
+
+| Benchmark | Result |
+|---|---|
+| Provider startup (load a file source, verify, build schemas): 1 type × 10 attrs / 50 × 30 / 200 × 50 | 0.14 ms / 8.5 ms / 47 ms per process |
+| Definition parse and digest: 1 KiB / 167 KiB / 1 MiB | ~33 MB/s; 47 µs / 5.3 ms / 33 ms |
+| Gateway dispatch overhead for a resource read (excluding the handler) | ~10 µs, 126 allocations |
+
+These are run once per CI build (`-benchtime 1x`) so they keep compiling. CI does not track them for regressions.
 
 ## Known gaps and risks
 

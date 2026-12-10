@@ -78,6 +78,14 @@ func Unavailable(retryAfter time.Duration, format string, args ...any) *Error {
 	return e
 }
 
+// RateLimited asks the caller to slow down; the provider retries after
+// retryAfter (capped at 60s).
+func RateLimited(retryAfter time.Duration, format string, args ...any) *Error {
+	e := Errorf(protocol.CodeRateLimited, format, args...)
+	e.RetryAfter = retryAfter
+	return e
+}
+
 // ErrFrozen is returned when a Link is modified after Freeze.
 var ErrFrozen = errors.New("terralink: link is frozen; registration after Freeze is not allowed")
 

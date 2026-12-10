@@ -108,6 +108,8 @@ func (d Default) client(l *defs.Link, headerNames []string) (*http.Client, error
 		tlsCfg.ServerName = l.ServerName
 	}
 	tr.TLSClientConfig = tlsCfg
+	guard := &redirectGuard{}
+	tr.DialContext = guard.dialer().DialContext
 	origin := l.URL
 	return &http.Client{
 		Transport: tr,
@@ -119,6 +121,7 @@ func (d Default) client(l *defs.Link, headerNames []string) (*http.Client, error
 			if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
 				return fmt.Errorf("refusing redirect from https to %s", req.URL.Scheme)
 			}
+			guard.markRedirect()
 			if !sameOrigin(origin, req.URL) {
 				// Never forward configured credentials to another origin.
 				for _, h := range headerNames {

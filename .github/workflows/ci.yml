@@ -40,6 +40,10 @@ jobs:
         run: go test -race -count=1 ./...
       - name: unit tests (provider)
         run: go test -race -count=1 ./...
+      - name: benchmarks compile and run once
+        run: |
+          go test -run '^$' -bench . -benchtime 1x ./internal/provider/
+          cd sdk && go test -run '^$' -bench . -benchtime 1x ./schema/ ./gateway/
 
   adapters:
     name: adapters (${{ matrix.module }})

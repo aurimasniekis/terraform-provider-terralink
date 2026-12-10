@@ -47,6 +47,7 @@ export default defineConfig({
         text: 'Architecture',
         items: [
           { text: 'Overview', link: '/architecture/' },
+          { text: 'Threat model', link: '/architecture/threat-model' },
           { text: 'ADR 0001: Typed dynamic types', link: '/architecture/adr/0001-typed-dynamic-types' },
           { text: 'ADR 0002: Definitions file', link: '/architecture/adr/0002-definitions-file' },
           { text: 'ADR 0003: .terralink.cache', link: '/architecture/adr/0003-terralink-cache' },
