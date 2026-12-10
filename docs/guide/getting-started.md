@@ -3,7 +3,7 @@
 This walkthrough runs Foo Link, the reference Link, locally and manages a widget with Terraform. It takes about five minutes.
 
 ::: warning Pre-release
-Terralink has no published registry address yet. The provider is installed with a Terraform `dev_overrides` configuration, and `placeholder/terralink` stands in for the eventual address.
+The provider address is `aurimasniekis/terralink`, but no release has been published to the registry yet. Until then, install a local build with a Terraform `dev_overrides` configuration, as shown below.
 :::
 
 **You need:** Go 1.26+, Terraform 1.6+ (verified with 1.17.0), and a clone of the repository.
@@ -18,7 +18,7 @@ go build -o "$PWD/bin/terraform-provider-terralink" .
 cat > "$PWD/bin/terraformrc" <<EOF
 provider_installation {
   dev_overrides {
-    "placeholder/terralink" = "$PWD/bin"
+    "aurimasniekis/terralink" = "$PWD/bin"
   }
   direct {}
 }
@@ -51,7 +51,7 @@ Create `main.tf` in the same directory:
 ```hcl
 terraform {
   required_providers {
-    terralink = { source = "placeholder/terralink" }
+    terralink = { source = "aurimasniekis/terralink" }
   }
 }
 

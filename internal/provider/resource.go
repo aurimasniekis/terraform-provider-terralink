@@ -426,7 +426,7 @@ var typeNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*_([a-z][a-z0-9]*)_(.+)$
 func (r *linkResource) MoveState(context.Context) []resource.StateMover {
 	return []resource.StateMover{{StateMover: func(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
 		mm := typeNamePattern.FindStringSubmatch(req.SourceTypeName)
-		if mm == nil || mm[1] != r.rt.link.ID() || mm[2] != r.rt.typeID || req.SourceProviderAddress != r.rt.address {
+		if mm == nil || mm[1] != r.rt.link.ID() || mm[2] != r.rt.typeID || !sameProviderType(req.SourceProviderAddress, r.rt.address) {
 			return // not ours: let Terraform report an unsupported move
 		}
 		if req.SourceSchemaVersion != r.rt.def.SchemaVersion {
@@ -510,4 +510,19 @@ func pointerToPath(base path.Path, ptr string) (path.Path, bool) {
 		return base, false
 	}
 	return path.Root(name), true
+}
+
+// sameProviderType reports whether a source provider address refers to the
+// Terralink provider. Only the type segment is compared: the same provider
+// is installed from different hosts and namespaces (Terraform Registry,
+// OpenTofu registry, private registries and mirrors), and a moved block
+// must work regardless of where it came from.
+func sameProviderType(source, own string) bool {
+	typeOf := func(addr string) string {
+		if i := strings.LastIndex(addr, "/"); i >= 0 {
+			return addr[i+1:]
+		}
+		return addr
+	}
+	return source != "" && typeOf(source) == typeOf(own)
 }

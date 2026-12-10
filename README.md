@@ -5,7 +5,7 @@ Terralink lets a service ship Terraform support as a **Link**, without writing o
 - A Link publishes a declarative schema and implements a small, open HTTP+JSON protocol.
 - One shared provider, `terralink`, turns Link schemas into typed Terraform resources and data sources: real plan diffs, replace-on-change, validation, import, drift detection, sensitive values and editor documentation.
 
-> **Status: pre-release.** The provider is not published to a Terraform registry yet. `placeholder/terralink` stands in for its address. See [PROGRESS.md](PROGRESS.md) for what is done, what was verified, and what is still open.
+> **Status: pre-release.** The provider address is `aurimasniekis/terralink`, but no release has been published to the registry yet, so install it locally for now (see the example). See [PROGRESS.md](PROGRESS.md) for what is done, what was verified, and what is still open.
 
 ```hcl
 # terralink.hcl: where definitions come from (nothing else)
@@ -24,7 +24,7 @@ link "foo" {
 # main.tf: how to reach each server, and what to manage
 terraform {
   required_providers {
-    tl = { source = "placeholder/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
 

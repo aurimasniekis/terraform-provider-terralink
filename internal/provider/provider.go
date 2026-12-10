@@ -24,9 +24,9 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 )
 
-// DefaultAddress is the provider source address used until a Registry
-// namespace is chosen. Override it at build time (see main.go).
-const DefaultAddress = "registry.terraform.io/placeholder/terralink"
+// DefaultAddress is the provider's source address on the public Terraform
+// Registry. Builds for other registries can override it (see main.go).
+const DefaultAddress = "registry.terraform.io/aurimasniekis/terralink"
 
 // Provider is the Terralink provider.
 type Provider struct {

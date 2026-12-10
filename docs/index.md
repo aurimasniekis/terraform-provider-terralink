@@ -23,5 +23,5 @@ features:
 ---
 
 ::: warning Pre-release
-Terralink is under active development and not yet published to a Terraform registry. `placeholder/terralink` stands in for the eventual provider address.
+Terralink is under active development. Its provider address is `aurimasniekis/terralink`, but no release has been published to the registry yet.
 :::

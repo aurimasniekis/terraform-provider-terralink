@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     terralink = {
-      source = "placeholder/terralink" # replace with the published address
+      source = "aurimasniekis/terralink"
     }
   }
 }

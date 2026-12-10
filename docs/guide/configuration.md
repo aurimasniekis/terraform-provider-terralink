@@ -63,7 +63,7 @@ Runtime settings (`endpoint` and so on) are rejected here with an error that poi
 ```hcl
 terraform {
   required_providers {
-    tl = { source = "placeholder/terralink" }   # local name == prefix
+    tl = { source = "aurimasniekis/terralink" }   # local name == prefix
   }
 }
 

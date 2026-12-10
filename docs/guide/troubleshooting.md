@@ -23,7 +23,7 @@ Terraform reports this before it contacts the provider. Check that:
 2. The `required_providers` local name equals the prefix:
    ```hcl
    required_providers {
-     tl = { source = "placeholder/terralink" }
+     tl = { source = "aurimasniekis/terralink" }
    }
    ```
 3. The Link and type exist in the definitions: `terraform providers schema -json | jq '.provider_schemas[].resource_schemas | keys'`.

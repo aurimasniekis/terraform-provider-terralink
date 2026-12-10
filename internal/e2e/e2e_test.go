@@ -59,7 +59,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	cliConfig = filepath.Join(dir, "terraformrc")
-	rc := fmt.Sprintf("provider_installation {\n  dev_overrides {\n    \"placeholder/terralink\" = %q\n  }\n  direct {}\n}\n", filepath.ToSlash(dir))
+	rc := fmt.Sprintf("provider_installation {\n  dev_overrides {\n    \"aurimasniekis/terralink\" = %q\n  }\n  direct {}\n}\n", filepath.ToSlash(dir))
 	if err := os.WriteFile(cliConfig, []byte(rc), 0o600); err != nil {
 		panic(err)
 	}
@@ -149,7 +149,7 @@ func fooVersion(t *testing.T, version string, store *foolink.Store) *link.Frozen
 const requiredTL = `
 terraform {
   required_providers {
-    tl = { source = "placeholder/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
 `
@@ -233,7 +233,7 @@ output "us_name" {
 	if err := json.Unmarshal([]byte(schemaOut), &ps); err != nil {
 		t.Fatal(err)
 	}
-	rs := ps.ProviderSchemas["registry.terraform.io/placeholder/terralink"].ResourceSchemas["tl_foo_widget"]
+	rs := ps.ProviderSchemas["registry.terraform.io/aurimasniekis/terralink"].ResourceSchemas["tl_foo_widget"]
 	if !strings.Contains(rs.Block.Description, "widget") {
 		t.Fatalf("tl_foo_widget missing or undocumented in providers schema -json: %+v", ps)
 	}
@@ -259,7 +259,7 @@ func TestSavedPlanRejectsContractChange(t *testing.T) {
 		"main.tf": `
 terraform {
   required_providers {
-    terralink = { source = "placeholder/terralink" }
+    terralink = { source = "aurimasniekis/terralink" }
   }
 }
 provider "terralink" {
@@ -308,7 +308,7 @@ func TestOfflineWithCommittedCache(t *testing.T) {
 		"main.tf": `
 terraform {
   required_providers {
-    terralink = { source = "placeholder/terralink" }
+    terralink = { source = "aurimasniekis/terralink" }
   }
 }
 provider "terralink" {
@@ -366,7 +366,7 @@ resource "tl_foo_widget" "a" {
 	if err := os.WriteFile(filepath.Join(w.dir, "main.tf"), []byte(fmt.Sprintf(`
 terraform {
   required_providers {
-    terralink = { source = "placeholder/terralink" }
+    terralink = { source = "aurimasniekis/terralink" }
   }
 }
 provider "terralink" {

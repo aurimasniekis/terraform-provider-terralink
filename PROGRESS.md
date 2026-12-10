@@ -59,4 +59,4 @@ _Last updated: 2026-12-10_
 - CI has never run on GitHub. Windows behaviour (file locking, atomic rename) is untested at runtime.
 - A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
 - Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
-- The registry namespace and signing keys need owner decisions before the first release.
+- The provider address is `aurimasniekis/terralink`. A signing key is needed before the first release.
