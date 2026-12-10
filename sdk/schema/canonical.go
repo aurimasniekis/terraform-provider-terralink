@@ -49,6 +49,9 @@ func decodeStrict(data []byte) (any, error) {
 	if !utf8.Valid(data) {
 		return nil, errors.New("document is not valid UTF-8")
 	}
+	if err := checkSurrogates(data); err != nil {
+		return nil, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	v, err := decodeValue(dec, 0)
@@ -307,3 +310,70 @@ func PrettyJSON(data []byte) ([]byte, error) {
 	buf.WriteByte('\n')
 	return buf.Bytes(), nil
 }
+
+// checkSurrogates rejects \u escapes that encode unpaired UTF-16
+// surrogates. RFC 8785 requires I-JSON (RFC 7493), which forbids them;
+// decoders disagree on how to repair them (replace, keep, reject), so
+// accepting them would make digests implementation-dependent.
+func checkSurrogates(data []byte) error {
+	inString := false
+	pendingHigh := false
+	for i := 0; i < len(data); i++ {
+		c := data[i]
+		if !inString {
+			if c == '"' {
+				inString = true
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			if pendingHigh {
+				return errLoneSurrogate
+			}
+			inString = false
+		case '\\':
+			if i+1 >= len(data) {
+				return nil // malformed; the decoder reports it
+			}
+			if data[i+1] != 'u' {
+				if pendingHigh {
+					return errLoneSurrogate
+				}
+				i++
+				continue
+			}
+			if i+6 > len(data) {
+				return nil
+			}
+			v, err := strconv.ParseUint(string(data[i+2:i+6]), 16, 16)
+			if err != nil {
+				return nil
+			}
+			i += 5
+			switch {
+			case v >= 0xD800 && v <= 0xDBFF:
+				if pendingHigh {
+					return errLoneSurrogate
+				}
+				pendingHigh = true
+			case v >= 0xDC00 && v <= 0xDFFF:
+				if !pendingHigh {
+					return errLoneSurrogate
+				}
+				pendingHigh = false
+			default:
+				if pendingHigh {
+					return errLoneSurrogate
+				}
+			}
+		default:
+			if pendingHigh {
+				return errLoneSurrogate
+			}
+		}
+	}
+	return nil
+}
+
+var errLoneSurrogate = errors.New("string contains an unpaired UTF-16 surrogate escape; I-JSON (RFC 7493) forbids it")

@@ -41,6 +41,21 @@ func Errorf(code, format string, args ...any) *Error {
 	return &Error{Code: code, Summary: fmt.Sprintf(format, args...)}
 }
 
+// WithDetail returns a copy of the error with a detail message.
+func (e *Error) WithDetail(format string, args ...any) *Error {
+	c := *e
+	c.Detail = fmt.Sprintf(format, args...)
+	return &c
+}
+
+// AtPath returns a copy of the error attached to an attribute (a JSON
+// Pointer such as "/container/image").
+func (e *Error) AtPath(pointer string) *Error {
+	c := *e
+	c.Path = pointer
+	return &c
+}
+
 // NotFound reports that the instance no longer exists.
 func NotFound(format string, args ...any) *Error {
 	return Errorf(protocol.CodeNotFound, format, args...)

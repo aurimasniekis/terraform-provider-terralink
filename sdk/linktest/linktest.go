@@ -85,6 +85,7 @@ func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (plan
 	h.t.Helper()
 	r := h.resource(typeID)
 	planned = map[string]any{}
+	unchanged := prior != nil && sameConfig(r, config, prior.Values)
 	for name, a := range r.Attributes {
 		cv, set := config[name]
 		switch {
@@ -92,7 +93,7 @@ func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (plan
 			planned[name] = cv
 		case a.Default != nil:
 			planned[name] = defaultWire(a)
-		case a.Computed && prior != nil && (a.Stable || sameConfig(r, config, prior.Values)):
+		case a.Computed && prior != nil && (a.Stable || unchanged):
 			planned[name] = prior.Values[name]
 		case a.Computed:
 			unknown = append(unknown, "/"+name)
@@ -103,19 +104,45 @@ func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (plan
 	return planned, unknown
 }
 
-// sameConfig reports whether config equals the configurable part of prior;
-// when nothing changes, computed values keep their prior values.
+// sameConfig reports whether the configurable values that would be planned
+// (configured value, else default) equal prior state. When nothing
+// changes, computed values keep their prior values; otherwise Terraform
+// marks non-stable computed values unknown.
 func sameConfig(r *schema.Resource, config, prior map[string]any) bool {
 	for name, a := range r.Attributes {
-		if a.Required || (a.Optional && !a.Computed) {
-			a1, _ := json.Marshal(config[name])
-			a2, _ := json.Marshal(prior[name])
-			if string(a1) != string(a2) {
-				return false
-			}
+		if !a.Required && !a.Optional {
+			continue
+		}
+		want, set := config[name]
+		switch {
+		case set && want != nil:
+		case a.Default != nil:
+			want = defaultWire(a)
+		case a.Computed:
+			continue // unset optional+computed: the service decides
+		}
+		if !jsonEqual(want, prior[name]) {
+			return false
 		}
 	}
 	return true
+}
+
+// jsonEqual compares values by their canonical JSON encoding, so numbers
+// decoded as json.Number compare equal to Go integers.
+func jsonEqual(a, b any) bool {
+	ca, err1 := canonical(a)
+	cb, err2 := canonical(b)
+	return err1 == nil && err2 == nil && ca == cb
+}
+
+func canonical(v any) (string, error) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return "", err
+	}
+	c, _, err := schema.CanonicalJSON(raw)
+	return string(c), err
 }
 
 func defaultWire(a *schema.Attribute) any {
