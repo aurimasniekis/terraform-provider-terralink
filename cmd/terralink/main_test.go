@@ -32,6 +32,16 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestVersionCommand(t *testing.T) {
+	old := version
+	t.Cleanup(func() { version = old })
+	version = "v0.1.0"
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"version"}, &out, &errOut); code != 0 || out.String() != "terralink v0.1.0\n" {
+		t.Fatalf("exit %d, output %q", code, out.String())
+	}
+}
+
 func TestConformanceCommand(t *testing.T) {
 	frozen, _ := foolink.New(foolink.NewStore())
 	g := gateway.MustNew([]*link.Frozen{frozen})
