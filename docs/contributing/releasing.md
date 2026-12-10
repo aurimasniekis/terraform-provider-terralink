@@ -38,7 +38,7 @@ Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. 
 
 ### 1. Pre-tag checklist
 
-- `main` is green, including the `security` workflow and the Windows acceptance job.
+- `main` is green, including the `security` workflow, the Windows acceptance job and the macOS jobs. If a macOS job fails for a reason unrelated to the change, re-run it until it is green; do not tag on a red run.
 - The signing dry run passes on `main`: in the Actions tab, run the `release` workflow manually on `main` (`workflow_dispatch`). Its `signing-dry-run` job imports the key, builds a snapshot, signs the checksums and verifies the signature, without publishing anything. Repeat it if the release configuration or the signing secrets changed since it last passed.
 - `goreleaser check` passes, and the local snapshot and smoke test above succeed.
 - The `Unreleased` entries in `CHANGELOG.md` are moved under the new version.
@@ -46,8 +46,12 @@ Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. 
 
 ### 2. Tag the SDK
 
+Tag an up-to-date `main` explicitly, not whatever the local checkout points at (or the SHA you verified, in place of `origin/main`):
+
 ```sh
-git tag sdk/vX.Y.Z && git push origin sdk/vX.Y.Z
+git fetch origin
+git tag -a sdk/vX.Y.Z origin/main -m "SDK vX.Y.Z"
+git push origin sdk/vX.Y.Z
 ```
 
 The tag is picked up by the Go module proxy; no build runs. Verify that it resolves before continuing:
@@ -67,12 +71,18 @@ Open a pull request that, in the root module and in each adapter module (`sdk/ad
 Merge it once CI is green.
 
 ::: danger Keep `sdk/` unchanged
-Nothing under `sdk/` may change between the SDK tag and the provider tag. The provider is built against the tagged SDK, so a later change there would ship code that differs from what the tag contains. If `sdk/` must change, tag a new SDK version and repeat from step 2.
+Nothing under `sdk/` may change between the SDK tag and the provider tag. The release binary is built with the committed `go.work`, which uses the local `sdk/` directory, while `go install …@vX.Y.Z` users get the tagged SDK. Freezing `sdk/` keeps the two identical. If `sdk/` must change, tag a new SDK version and repeat from step 2.
 :::
 
 ### 4. Tag the provider and the adapters
 
-On the merge commit of the pull request from step 3:
+Before tagging, check the merge commit of the pull request from step 3:
+
+- CI is green on the merge commit.
+- `git diff sdk/vX.Y.Z <merge-commit> -- sdk/` prints nothing.
+- `GOFLAGS=-mod=mod go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@<merge-commit>` works from an empty directory.
+
+Then tag the merge commit:
 
 ```sh
 git tag vX.Y.Z <merge-commit>
@@ -99,7 +109,7 @@ Add the tag to `docs/versions.json` on `main` (through a pull request). The docs
 
 ### 8. Post-release verification
 
-- The Registry lists `vX.Y.Z` for `aurimasniekis/terralink`, and a fresh directory with `required_providers` pinned to it runs `terraform init` successfully.
+- The Registry lists `vX.Y.Z` for `aurimasniekis/terralink`, and a fresh directory with `required_providers` pinned to it runs `terraform init` successfully, which shows the provider as signed by a key (the install line ends with the key ID).
 - `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@vX.Y.Z` works and `terralink version` prints `vX.Y.Z`.
 - The SDK and adapter versions resolve on the Go module proxy (`go list -m <module>@vX.Y.Z`).
 - The docs site shows the new version in its version menu.
