@@ -130,7 +130,7 @@ func TestCacheHitMakesNoNetworkCalls(t *testing.T) {
 	if l.Origin() != snapshot.OriginFetched || digestOf(t, first) != v1.Digest() {
 		t.Fatalf("origin %s digest %s", l.Origin(), digestOf(t, first))
 	}
-	if !strings.Contains(strings.Join(first.Warnings(), "\n"), "not pinned") {
+	if !strings.Contains(joinWarnings(first.Warnings()), "not pinned") {
 		t.Fatal("expected unpinned warning")
 	}
 	if _, err := os.Stat(filepath.Join(dir, cache.FileName)); err != nil {
@@ -284,7 +284,7 @@ func TestCorruptCache(t *testing.T) {
 		t.Fatalf("offline with tampered cache: %v", err)
 	}
 	s := mustLoad(t, dir, env{})
-	if digestOf(t, s) != v1.Digest() || !strings.Contains(strings.Join(s.Warnings(), "\n"), "re-fetching") {
+	if digestOf(t, s) != v1.Digest() || !strings.Contains(joinWarnings(s.Warnings()), "re-fetching") {
 		t.Fatalf("tampered entry not re-fetched: %v", s.Warnings())
 	}
 
@@ -398,4 +398,12 @@ func TestSchemaFetchHeadersStayOnOrigin(t *testing.T) {
 	}
 	// A cache hit does not need the credential at all.
 	mustLoad(t, dir, env{})
+}
+
+func joinWarnings(ws []snapshot.Warning) string {
+	var b strings.Builder
+	for _, w := range ws {
+		b.WriteString(w.String() + "\n")
+	}
+	return b.String()
 }

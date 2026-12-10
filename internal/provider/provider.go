@@ -127,7 +127,7 @@ func (p *Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *pro
 		return
 	}
 	for _, w := range p.snap.Warnings() {
-		resp.Diagnostics.AddWarning("Terralink", w)
+		resp.Diagnostics.AddWarning("Terralink: "+w.Summary, w.Detail)
 	}
 }
 

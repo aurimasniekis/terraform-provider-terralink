@@ -45,7 +45,7 @@ type Snapshot struct {
 	cachePath  string
 	links      map[string]*Link
 	ids        []string
-	warnings   []string
+	warnings   []Warning
 }
 
 // Link is one frozen Link contract. Its accessors return copies; the
@@ -97,7 +97,7 @@ func Load(ctx context.Context, opts Options) (*Snapshot, error) {
 	}
 	if !found {
 		s := Empty()
-		s.warnings = append(s.warnings, fmt.Sprintf("No %s found in %s and %s is not set, so no Link resource types are available.", defs.FileName, opts.Cwd, defs.EnvConfig))
+		s.warnings = append(s.warnings, Warning{"No Link definitions configured", fmt.Sprintf("No %s found in %s and %s is not set, so no Link resource types are available.", defs.FileName, opts.Cwd, defs.EnvConfig)})
 		return s, nil
 	}
 	cfg, err := defs.Load(path, opts.Getenv)
@@ -171,7 +171,7 @@ func build(ctx context.Context, cfg *defs.Config, opts Options) (*Snapshot, erro
 		if st.offline || st.readonly || !errors.Is(err, cache.ErrCorrupt) {
 			return nil, fmt.Errorf("read %s: %w", cachePath, err)
 		}
-		snap.warnings = append(snap.warnings, fmt.Sprintf("%v. The file will be rebuilt from the configured sources.", err))
+		snap.warnings = append(snap.warnings, Warning{"Rebuilding " + cache.FileName, fmt.Sprintf("%v. The file will be rebuilt from the configured sources.", err)})
 		cf = cache.New()
 	}
 
@@ -197,7 +197,7 @@ func build(ctx context.Context, cfg *defs.Config, opts Options) (*Snapshot, erro
 			if st.offline || st.readonly {
 				return nil, err
 			}
-			snap.warnings = append(snap.warnings, fmt.Sprintf("%v; re-fetching link %q.", err, l.ID))
+			snap.warnings = append(snap.warnings, Warning{fmt.Sprintf("Invalid %s entry for link %q", cache.FileName, l.ID), fmt.Sprintf("%v; re-fetching link %q.", err, l.ID)})
 		}
 		if ok {
 			resolved[l.ID], origins[l.ID] = p, OriginCache
@@ -229,7 +229,7 @@ func build(ctx context.Context, cfg *defs.Config, opts Options) (*Snapshot, erro
 	} else if !st.readonly && !st.offline && len(cf.Links) > 0 && cf.Prune(keep) {
 		// Drop entries for Links removed from terralink.hcl.
 		if err := writeLocked(ctx, cachePath, func(cur *cache.File) *cache.File { cur.Prune(keep); return cur }); err != nil {
-			snap.warnings = append(snap.warnings, fmt.Sprintf("Could not update %s: %v", cachePath, err))
+			snap.warnings = append(snap.warnings, Warning{"Could not update " + cache.FileName, fmt.Sprintf("Could not update %s: %v", cachePath, err)})
 		}
 	}
 
@@ -255,11 +255,11 @@ func build(ctx context.Context, cfg *defs.Config, opts Options) (*Snapshot, erro
 // taking the lock it re-reads the cache, because another provider process
 // may have resolved the same Links meanwhile; using its entries keeps all
 // concurrent processes on one contract.
-func resolvePending(ctx context.Context, opts Options, cachePath string, cf *cache.File, pending []*defs.Link, keep map[string]bool, st settings, resolved map[string]*schema.Parsed, origins map[string]Origin) ([]string, error) {
-	var warnings []string
+func resolvePending(ctx context.Context, opts Options, cachePath string, cf *cache.File, pending []*defs.Link, keep map[string]bool, st settings, resolved map[string]*schema.Parsed, origins map[string]Origin) ([]Warning, error) {
+	var warnings []Warning
 	unlock, lockErr := cache.Lock(ctx, cachePath)
 	if lockErr != nil {
-		warnings = append(warnings, fmt.Sprintf("Could not lock %s (%v); continuing without cross-process coordination.", cachePath, lockErr))
+		warnings = append(warnings, Warning{"Could not lock " + cache.FileName, fmt.Sprintf("Could not lock %s (%v); continuing without cross-process coordination.", cachePath, lockErr)})
 	} else {
 		defer unlock()
 		if fresh, err := cache.Read(cachePath); err == nil {
@@ -280,8 +280,8 @@ func resolvePending(ctx context.Context, opts Options, cachePath string, cf *cac
 			return warnings, err
 		}
 		if l.Digest == "" {
-			warnings = append(warnings, fmt.Sprintf("Link %q is not pinned. Fetched version %s with digest %s from %s and recorded it in %s. To pin it explicitly, add digest = %q to the link block in terralink.hcl.",
-				l.ID, p.Document.Link.Version, p.Digest, source.Describe(l), cache.FileName, p.Digest))
+			warnings = append(warnings, Warning{fmt.Sprintf("Link %q is not pinned", l.ID), fmt.Sprintf("Link %q is not pinned. Fetched version %s with digest %s from %s and recorded it in %s. To pin it explicitly, add digest = %q to the link block in terralink.hcl.",
+				l.ID, p.Document.Link.Version, p.Digest, source.Describe(l), cache.FileName, p.Digest)})
 		}
 		if prev, ok := cf.Links[l.ID]; !ok || prev.Digest != p.Digest || prev.Fingerprint != fp {
 			changed = true
@@ -294,7 +294,7 @@ func resolvePending(ctx context.Context, opts Options, cachePath string, cf *cac
 	}
 	if changed {
 		if err := cache.Write(cachePath, cf); err != nil {
-			warnings = append(warnings, fmt.Sprintf("Could not write %s (%v). This process uses the fetched definitions, but other processes may fetch again; make the directory writable or use %s=readonly with a committed cache.", cachePath, err, EnvCacheMode))
+			warnings = append(warnings, Warning{"Could not write " + cache.FileName, fmt.Sprintf("Could not write %s (%v). This process uses the fetched definitions, but other processes may fetch again; make the directory writable or use %s=readonly with a committed cache.", cachePath, err, EnvCacheMode)})
 		}
 	}
 	return warnings, nil
@@ -358,7 +358,16 @@ func (s *Snapshot) Link(id string) (*Link, bool) {
 }
 
 // Warnings returns non-fatal initialization messages.
-func (s *Snapshot) Warnings() []string { return append([]string(nil), s.warnings...) }
+// Warning is a non-fatal problem found while building the snapshot.
+type Warning struct {
+	Summary string
+	Detail  string
+}
+
+func (w Warning) String() string { return w.Summary + ": " + w.Detail }
+
+// Warnings returns the warnings recorded while building the snapshot.
+func (s *Snapshot) Warnings() []Warning { return append([]Warning(nil), s.warnings...) }
 
 // TypeName returns the Terraform type name for a Link type.
 func (s *Snapshot) TypeName(linkID, typeID string) string {

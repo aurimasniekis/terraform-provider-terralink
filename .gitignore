@@ -22,3 +22,6 @@ docs/.vitepress/dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Local provider builds and dev_overrides config
+/bin/
