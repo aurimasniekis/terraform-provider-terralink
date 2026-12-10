@@ -66,7 +66,7 @@
             }
           },
           "404": {
-            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "description": "not_found: the object does not exist. An unknown Link or route also answers 404, with code unsupported.",
             "content": {
               "application/json": {
                 "schema": {
@@ -115,7 +115,7 @@
             }
           },
           "404": {
-            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "description": "not_found: the object does not exist. An unknown Link or route also answers 404, with code unsupported.",
             "content": {
               "application/json": {
                 "schema": {
@@ -223,7 +223,7 @@
             }
           },
           "404": {
-            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "description": "not_found: the object does not exist. An unknown Link or route also answers 404, with code unsupported.",
             "content": {
               "application/json": {
                 "schema": {
@@ -417,7 +417,7 @@
             }
           },
           "404": {
-            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "description": "not_found: the object does not exist. An unknown Link or route also answers 404, with code unsupported.",
             "content": {
               "application/json": {
                 "schema": {
@@ -457,7 +457,7 @@
             }
           },
           "501": {
-            "description": "unsupported: the type does not support the operation.",
+            "description": "unsupported: the type is not served, or does not support the operation.",
             "content": {
               "application/json": {
                 "schema": {
@@ -584,7 +584,7 @@
             }
           },
           "404": {
-            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "description": "not_found: the object does not exist. An unknown Link or route also answers 404, with code unsupported.",
             "content": {
               "application/json": {
                 "schema": {
@@ -624,7 +624,7 @@
             }
           },
           "501": {
-            "description": "unsupported: the type does not support the operation.",
+            "description": "unsupported: the type is not served, or does not support the operation.",
             "content": {
               "application/json": {
                 "schema": {

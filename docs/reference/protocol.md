@@ -15,7 +15,12 @@ All paths are relative to the `endpoint` configured in the provider block. A gat
   - Numbers are JSON number literals and must be decoded without loss (`int64` attributes are integers).
   - Sets are JSON arrays in any order.
 - **Unknown values** (Terraform's "known after apply") are sent as `null`. Their location is listed in `unknown_paths` as RFC 6901 JSON Pointers, for example `/id` or `/tags/team`.
-- Gateways must reject unknown request fields, and values that do not match the contract (`400 invalid_argument`). Unknown response attributes are rejected by the provider.
+- Gateways must reject, with `400 invalid_argument`:
+  - request fields the protocol does not define, with names matched exactly and case-sensitively;
+  - data after the JSON body;
+  - attribute names and value **types** that do not match the contract.
+
+  Validators such as `pattern`, `one_of` and `min`/`max` are enforced by Terraform at plan time. Gateways do not have to repeat them, but must enforce their own business rules. The provider rejects unknown attributes in responses.
 - Authentication is outside the protocol. The provider sends the `headers` configured in the provider block on every request. Gateways decide what they mean.
 
 ### Headers
@@ -54,10 +59,12 @@ All paths are relative to the `endpoint` configured in the provider block. A gat
 
 ### Handshake
 
-The request is `{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:…"}}`.
+The request is `{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:…"}, "capabilities": […]}`. `capabilities` is optional and informational in v1.
 
-- A gateway that serves the digest responds `200` with the same `protocol` and `contract` fields, plus optional `capabilities`.
-- Otherwise it responds `409` with the `incompatible_contract` code, and its detail should list the contracts it does serve.
+- A gateway that serves the contract responds `200` with the same `protocol` and `contract` fields, plus optional `capabilities`.
+- Otherwise it responds `409` with the `incompatible_contract` code. This happens when the protocol version is unsupported, when `contract.link` is not the Link in the path, or when the digest is not served. For an unserved digest, the detail should list the contracts the gateway does serve.
+
+Resource and data source requests carry the same `contract` and are checked the same way.
 
 The provider never adopts a different contract at runtime.
 
@@ -88,7 +95,7 @@ Request envelope:
 | `create` | `config`, `planned`, `unknown_paths`, `idempotency_key` (optional) | full `state` |
 | `read` | `prior`, `private` | full `state`, or `not_found` if the object is gone. After an import by identity, `prior` holds only the identity attributes, and `private` is empty. |
 | `update` | `config`, `planned`, `unknown_paths`, `prior`, `private` | full `state` |
-| `delete` | `prior`, `private` | empty body. `not_found` is treated as success. |
+| `delete` | `prior`, `private` | `{}` or an empty body, with any 2xx status (for example `204`). `not_found` is treated as success. |
 | `import` | `import_id` | full `state` |
 | `poll` | `operation`, `operation_id`, and the fields of the operation being polled | as for that operation, or still pending |
 | `lookup` | `config`, `planned`, `unknown_paths` | full `state` of the instance with the planned natural key, or `not_found` |
@@ -176,6 +183,18 @@ Error responses use a non-2xx status and this body:
 | `unavailable` | 503 | retried |
 | `unsupported` | 501 | error |
 | `internal` | 500 | error, never retried |
+
+Routing and transport errors use the same body:
+
+| Situation | Status | Code |
+|---|---|---|
+| Unknown Link, or a path that is not a Terralink route | 404 | `unsupported` |
+| Unknown resource or data source type, or an operation the type does not support | 501 | `unsupported` |
+| Wrong HTTP method (with an `Allow` header) | 405 | `unsupported` |
+| Request body over the gateway's limit | 413 | `invalid_argument` |
+| `GET …/schemas/{digest}` for a digest that is not served | 404 | `not_found` |
+
+The provider relies on the `code`, not only the status. A `404` with `unsupported` therefore never removes a resource from state.
 
 ## Retries
 

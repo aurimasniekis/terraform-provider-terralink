@@ -13,9 +13,9 @@ The canonical bytes follow [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (J
 A schema document is accepted only if:
 
 1. It is at most 4 MiB, valid UTF-8, and a single JSON value with nothing after it except whitespace.
-2. It is nested at most 64 levels deep.
+2. No value is nested inside more than 64 arrays or objects. The top-level value is inside none, so 64 arrays around a number are accepted and 65 are rejected.
 3. No object has duplicate member names, compared **after** escapes are decoded (`{"\u0061":1,"a":2}` is a duplicate).
-4. No string contains an escape for an unpaired UTF-16 surrogate. This is required by I-JSON ([RFC 7493](https://www.rfc-editor.org/rfc/rfc7493)), which RFC 8785 builds on.
+4. No string, including member names, contains an escape for an unpaired UTF-16 surrogate. This is required by I-JSON ([RFC 7493](https://www.rfc-editor.org/rfc/rfc7493)), which RFC 8785 builds on.
 5. Every number is an integer written without a fraction or exponent, in the range ±(2^53−1). Write decimals and larger numbers as strings, for example `"default": "0.25"`.
 
 Rule 5 removes the only part of JCS that is hard to implement identically (ECMAScript number serialization). Within this subset, the canonical form equals RFC 8785 output.

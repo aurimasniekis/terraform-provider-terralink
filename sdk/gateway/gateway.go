@@ -23,6 +23,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -359,6 +360,12 @@ func selectContract(versions []*link.Frozen, proto string, c protocol.Contract) 
 			fmt.Sprintf("Unsupported protocol version %q", proto), "This gateway speaks protocol version "+protocol.Version+".", 0)
 		return nil, &r
 	}
+	if c.Link != versions[0].ID() {
+		r := errorResponse(http.StatusConflict, protocol.CodeIncompatibleContract,
+			fmt.Sprintf("Contract is for Link %q, but this endpoint serves Link %q", c.Link, versions[0].ID()),
+			"The contract's link must match the Link in the request path.", 0)
+		return nil, &r
+	}
 	for _, f := range versions {
 		if f.Digest() == c.Digest {
 			return f, nil
@@ -393,11 +400,71 @@ func withDeadline(ctx context.Context, deadline string) (context.Context, contex
 	return context.WithDeadline(ctx, t)
 }
 
+// decode reads a request body strictly: one JSON value, no trailing data, and
+// only the protocol's field names, matched exactly. (encoding/json matches
+// field names case-insensitively, so DisallowUnknownFields alone would accept
+// "PROTOCOL" for "protocol".)
 func decode(body []byte, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		return err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.New("unexpected data after the JSON body")
+	}
+	return exactFields(body, reflect.TypeOf(dst))
+}
+
+var rawMessageType = reflect.TypeOf(json.RawMessage(nil))
+
+// exactFields reports the first object key in data that is not, byte for
+// byte, the JSON name of a field of t. Values of type json.RawMessage (user
+// data such as config and state) are not inspected.
+func exactFields(data []byte, t reflect.Type) error {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == rawMessageType {
+		return nil
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(data, &obj); err != nil || obj == nil {
+			return nil // null, or already rejected by the typed decode
+		}
+		fields := map[string]reflect.Type{}
+		for i := 0; i < t.NumField(); i++ {
+			f := t.Field(i)
+			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if name == "-" || !f.IsExported() {
+				continue
+			}
+			if name == "" {
+				name = f.Name
+			}
+			fields[name] = f.Type
+		}
+		for k, v := range obj {
+			ft, ok := fields[k]
+			if !ok {
+				return fmt.Errorf("json: unknown field %q", k)
+			}
+			if err := exactFields(v, ft); err != nil {
+				return err
+			}
+		}
+	case reflect.Slice:
+		var items []json.RawMessage
+		if err := json.Unmarshal(data, &items); err != nil {
+			return nil
+		}
+		for _, it := range items {
+			if err := exactFields(it, t.Elem()); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

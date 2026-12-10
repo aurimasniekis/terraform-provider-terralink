@@ -189,3 +189,17 @@ func TestOversizedResponseIsRejected(t *testing.T) {
 		t.Fatalf("err = %v, want a size error", err)
 	}
 }
+
+// The protocol allows an empty success body (for example 204 on delete).
+func TestEmptySuccessBody(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusNoContent} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+		}))
+		c := newTestClient(t, srv.URL)
+		if _, err := c.Resource(context.Background(), "delete", "widget", protocol.OpDelete, &protocol.ResourceRequest{}, false); err != nil {
+			t.Errorf("status %d: %v", status, err)
+		}
+		srv.Close()
+	}
+}

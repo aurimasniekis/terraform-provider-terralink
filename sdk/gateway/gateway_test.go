@@ -164,3 +164,31 @@ func TestMalformedRequests(t *testing.T) {
 		}
 	}
 }
+
+// Request bodies are decoded strictly: exact field names (encoding/json alone
+// matches them case-insensitively), no trailing data, and a contract for the
+// Link named in the path.
+func TestStrictDecodingAndLinkCheck(t *testing.T) {
+	f := frozen(t, "1.0.0", testlink.NewStore())
+	g := gateway.MustNew([]*link.Frozen{f})
+	contract := `{"link":"foo","version":"1.0.0","digest":"` + f.Digest() + `"}`
+	cases := []struct {
+		name, body string
+		status     int
+	}{
+		{"valid", `{"protocol":"` + protocol.Version + `","contract":` + contract + `}`, 200},
+		{"valid with capabilities", `{"protocol":"` + protocol.Version + `","contract":` + contract + `,"capabilities":["x"]}`, 200},
+		{"field name case", `{"PROTOCOL":"` + protocol.Version + `","contract":` + contract + `}`, 400},
+		{"nested field name case", `{"protocol":"` + protocol.Version + `","contract":{"Link":"foo","version":"1.0.0","digest":"` + f.Digest() + `"}}`, 400},
+		{"trailing data", `{"protocol":"` + protocol.Version + `","contract":` + contract + `} {}`, 400},
+		{"another Link's contract", `{"protocol":"` + protocol.Version + `","contract":{"link":"bar","version":"1.0.0","digest":"` + f.Digest() + `"}}`, 409},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest("POST", "/terralink/v1/links/foo/handshake", strings.NewReader(c.body))
+		rec := httptest.NewRecorder()
+		g.ServeHTTP(rec, req)
+		if rec.Code != c.status {
+			t.Errorf("%s: status %d, want %d (%s)", c.name, rec.Code, c.status, rec.Body)
+		}
+	}
+}

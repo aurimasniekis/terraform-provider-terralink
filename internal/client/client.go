@@ -369,7 +369,9 @@ func (c *Client) once(ctx context.Context, opName, path, idemKey, reqID string, 
 		}
 		return &Error{Op: opName, Code: code, Status: resp.StatusCode, Diagnostics: er.Diagnostics, RequestID: reqID}, retryAfter
 	}
-	if out != nil {
+	// An empty success body (for example 204 No Content on delete) is an
+	// empty response.
+	if out != nil && len(bytes.TrimSpace(raw)) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()
 		if err := dec.Decode(out); err != nil {
