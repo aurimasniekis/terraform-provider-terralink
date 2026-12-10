@@ -19,26 +19,26 @@ func TestAccResourceIdentity(t *testing.T) {
 	url, _, _ := fooGateway(t)
 	snap := loadSnapshot(t, fmt.Sprintf(`link "foo" { source = "%s/terralink/v1/links/foo/schema" }`, url))
 	config := fmt.Sprintf(`
-provider "terralink" {
+provider "tl" {
   endpoint = %q
 }
 
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "ident"
   region = "eu-west"
 }
 `, url)
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_12_0)},
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{
 			{
 				Config: config,
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectIdentity("terralink_foo_widget.a", map[string]knownvalue.Check{
+					statecheck.ExpectIdentity("tl_foo_widget.a", map[string]knownvalue.Check{
 						"id": knownvalue.StringRegexp(regexp.MustCompile(`^wdg-`)),
 					}),
-					statecheck.ExpectIdentityValueMatchesState("terralink_foo_widget.a", tfjsonpath.New("id")),
+					statecheck.ExpectIdentityValueMatchesState("tl_foo_widget.a", tfjsonpath.New("id")),
 				},
 			},
 			{
@@ -46,13 +46,13 @@ resource "terralink_foo_widget" "a" {
 				Config: config + "\n",
 			},
 			{
-				ResourceName:    "terralink_foo_widget.a",
+				ResourceName:    "tl_foo_widget.a",
 				ImportState:     true,
 				ImportStateKind: resource.ImportBlockWithResourceIdentity,
 				Config:          config,
 			},
 			{
-				ResourceName:    "terralink_foo_widget.a",
+				ResourceName:    "tl_foo_widget.a",
 				ImportState:     true,
 				ImportStateKind: resource.ImportBlockWithID,
 				Config:          config,

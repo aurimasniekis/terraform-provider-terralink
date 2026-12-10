@@ -45,7 +45,7 @@ def digest(doc):
     return "sha256:" + hashlib.sha256(canonical(doc).encode("utf-8")).hexdigest()
 ```
 
-Input documents must also follow the [accepted-input rules](../reference/canonical-json.md#accepted-input): no duplicate keys, integers within ±(2^53−1), no unpaired surrogates, limits on depth and size. The vectors cover each rule. If your digest for Foo Link's definition is `sha256:3235198a…5231`, you have it right.
+Input documents must also follow the [accepted-input rules](../reference/canonical-json.md#accepted-input): no duplicate keys, integers within ±(2^53−1), no unpaired surrogates, limits on depth and size. The vectors cover each rule. If your digest for Foo Link's definition is `sha256:0ea55008…b532`, you have it right.
 
 ## A walk through the protocol
 
@@ -58,11 +58,11 @@ Each provider configuration starts with a handshake that names the exact contrac
 ```http
 POST /terralink/v1/links/foo/handshake
 
-{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:3235198a…5231"}}
+{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:0ea55008…b532"}}
 ```
 
 ```json
-{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:3235198a…5231"}}
+{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:0ea55008…b532"}}
 ```
 
 If you do not serve that contract, answer `409` and list what you do serve. The provider never switches contracts at runtime. It shows your message to the user:
@@ -70,7 +70,7 @@ If you do not serve that contract, answer `409` and list what you do serve. The 
 ```json
 {"diagnostics": [{"severity": "error", "code": "incompatible_contract",
   "summary": "Link \"foo\" contract sha256:0000… is not served by this gateway",
-  "detail": "Served contracts: 1.0.0 (sha256:3235198a…5231)."}]}
+  "detail": "Served contracts: 1.0.0 (sha256:0ea55008…b532)."}]}
 ```
 
 ### Create

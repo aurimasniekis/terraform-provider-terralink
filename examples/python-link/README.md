@@ -2,7 +2,7 @@
 
 Terralink is plain HTTP+JSON, so any language can implement a Link. This directory shows it: [`gateway.py`](gateway.py) is Foo Link (the same widgets as [`../foo-link`](../foo-link)) written as a single Python file that uses only the standard library. It does not use the Go SDK.
 
-It reuses the existing definition document, [`../foo-link/schemas/foo.schema.json`](../foo-link/schemas/foo.schema.json). It computes that document's contract digest itself and gets the same `sha256:3235…` as the Go gateway.
+It reuses the existing definition document, [`../foo-link/schemas/foo.schema.json`](../foo-link/schemas/foo.schema.json). It computes that document's contract digest itself and gets the same `sha256:0ea5…` as the Go gateway.
 
 > [!WARNING]
 > This is a reference, not production code. Widgets live in memory and are lost when the process stops. The tokens are static, there is no TLS, and `http.server` is not a hardened production server. Use it to learn the protocol or to compare against your own implementation.
@@ -23,7 +23,7 @@ FOO_API_TOKEN=dev-token python3 examples/python-link/gateway.py --addr 127.0.0.1
 It prints the contract it serves and the address, for example:
 
 ```text
-serving foo 1.0.0 (sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231) on http://127.0.0.1:8080
+serving foo 1.0.0 (sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532) on http://127.0.0.1:8080
 ```
 
 | Setting | Meaning |

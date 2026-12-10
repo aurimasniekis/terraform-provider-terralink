@@ -1,4 +1,4 @@
-# terralink_platform_service (Resource)
+# tl_platform_service (Resource)
 
 A deployed service on the platform.
 
@@ -9,7 +9,7 @@ Deploys a **service**: a container with replicas, volumes, network exposure and 
 ### Web service
 
 ```hcl
-resource "terralink_platform_service" "web" {
+resource "tl_platform_service" "web" {
   name     = "web"
   replicas = 3
   container = {
@@ -106,20 +106,20 @@ Import ID: the service ID, for example svc-0123456789ab.
 
 ```hcl
 import {
-  to = terralink_platform_service.example
+  to = tl_platform_service.example
   id = "<import ID>"
 }
 ```
 
 ```shell
-terraform import terralink_platform_service.example '<import ID>'
+terraform import tl_platform_service.example '<import ID>'
 ```
 
 With Terraform 1.12 or later, you can also import by resource identity:
 
 ```hcl
 import {
-  to       = terralink_platform_service.example
+  to       = tl_platform_service.example
   identity = {
     id = "<id>"
   }

@@ -48,10 +48,10 @@ The [Foo Link](../links/foo/) and [Platform Link](../links/platform/) pages on t
 
 ### Prefix
 
-Write examples in the definition with the default `terralink_` prefix. To document for a team that uses `prefix = "tl"`, pass `--prefix`. Type names and examples are then rewritten:
+Write examples in the definition with the default `tl_` prefix. To document for a team that uses another prefix, such as `prefix = "acme"`, pass `--prefix`. Type names and examples are then rewritten:
 
 ```sh
-terralink docs --out docs/foo --prefix tl foo.schema.json
+terralink docs --out docs/foo --prefix acme foo.schema.json
 ```
 
 ### Keep them current in CI

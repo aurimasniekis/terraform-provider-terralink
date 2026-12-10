@@ -34,7 +34,7 @@ func serve(t *testing.T, frozen *link.Frozen, faults ...linktest.Fault) (url str
 }
 
 func providerBlock(url string, extra string) string {
-	return fmt.Sprintf("provider \"terralink\" {\n  endpoint = %q\n  %s\n}\n", url, extra)
+	return fmt.Sprintf("provider \"tl\" {\n  endpoint = %q\n  %s\n}\n", url, extra)
 }
 
 func TestAccAsyncOperations(t *testing.T) {
@@ -47,16 +47,16 @@ func TestAccAsyncOperations(t *testing.T) {
 	url, faults, schemaURL := serve(t, frozen)
 	snap := loadSnapshot(t, fmt.Sprintf(`link "ops" { source = %q }`, schemaURL))
 	cfg := func(name string) string {
-		return providerBlock(url, "") + fmt.Sprintf("resource \"terralink_ops_job\" \"j\" {\n  name = %q\n}\n", name)
+		return providerBlock(url, "") + fmt.Sprintf("resource \"tl_ops_job\" \"j\" {\n  name = %q\n}\n", name)
 	}
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{
 			{
 				Config: cfg("first"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("terralink_ops_job.j", "status", "done"),
-					resource.TestMatchResourceAttr("terralink_ops_job.j", "id", regexp.MustCompile(`^job-`)),
+					resource.TestCheckResourceAttr("tl_ops_job.j", "status", "done"),
+					resource.TestMatchResourceAttr("tl_ops_job.j", "id", regexp.MustCompile(`^job-`)),
 					func(*terraform.State) error {
 						if n := faults.Hits("poll"); n < 3 {
 							return fmt.Errorf("expected the provider to poll until done, got %d polls", n)
@@ -67,7 +67,7 @@ func TestAccAsyncOperations(t *testing.T) {
 			},
 			{
 				Config: cfg("second"),
-				Check:  resource.TestCheckResourceAttr("terralink_ops_job.j", "name", "second"),
+				Check:  resource.TestCheckResourceAttr("tl_ops_job.j", "name", "second"),
 			},
 		},
 		CheckDestroy: func(*terraform.State) error {
@@ -88,13 +88,13 @@ func TestAccAsyncTimeoutResumesOnRefresh(t *testing.T) {
 	frozen, _ := opslink.New(s)
 	url, _, schemaURL := serve(t, frozen)
 	snap := loadSnapshot(t, fmt.Sprintf(`link "ops" { source = %q }`, schemaURL))
-	config := providerBlock(url, `operation_timeout = "300ms"`) + "resource \"terralink_ops_job\" \"j\" {\n  name = \"slow\"\n}\n"
+	config := providerBlock(url, `operation_timeout = "300ms"`) + "resource \"tl_ops_job\" \"j\" {\n  name = \"slow\"\n}\n"
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{
 			{
 				Config:      config,
-				ExpectError: regexp.MustCompile(`create of terralink_ops_job still in progress`),
+				ExpectError: regexp.MustCompile(`create of tl_ops_job still in progress`),
 			},
 			{
 				// The partial state (with the id) was saved; the refresh
@@ -102,8 +102,8 @@ func TestAccAsyncTimeoutResumesOnRefresh(t *testing.T) {
 				PreConfig:    func() { s.FinishAll() },
 				RefreshState: true,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestMatchResourceAttr("terralink_ops_job.j", "id", regexp.MustCompile(`^job-`)),
-					resource.TestCheckResourceAttr("terralink_ops_job.j", "status", "done"),
+					resource.TestMatchResourceAttr("tl_ops_job.j", "id", regexp.MustCompile(`^job-`)),
+					resource.TestCheckResourceAttr("tl_ops_job.j", "status", "done"),
 				),
 				ExpectNonEmptyPlan: true, // still tainted until untainted
 			},
@@ -123,11 +123,11 @@ func TestAccNaturalKeyRecovery(t *testing.T) {
 	url, faults, schemaURL := serve(t, frozen, linktest.Fault{Op: "create", Type: "bucket", Kind: linktest.DropResponse, Times: 1})
 	snap := loadSnapshot(t, fmt.Sprintf(`link "ops" { source = %q }`, schemaURL))
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
-			Config: providerBlock(url, "") + "resource \"terralink_ops_bucket\" \"b\" {\n  name = \"logs\"\n}\n",
+			Config: providerBlock(url, "") + "resource \"tl_ops_bucket\" \"b\" {\n  name = \"logs\"\n}\n",
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestMatchResourceAttr("terralink_ops_bucket.b", "id", regexp.MustCompile(`^bkt-`)),
+				resource.TestMatchResourceAttr("tl_ops_bucket.b", "id", regexp.MustCompile(`^bkt-`)),
 				func(*terraform.State) error {
 					if _, _, creates := s.Counts(); creates != 1 || faults.Hits("lookup") != 1 {
 						return fmt.Errorf("creates=%d lookups=%d, want 1 and 1", creates, faults.Hits("lookup"))
@@ -147,9 +147,9 @@ func TestAccAmbiguousCreateIsNotRetried(t *testing.T) {
 	url, faults, schemaURL := serve(t, frozen, linktest.Fault{Op: "create", Kind: linktest.DropResponse, Times: 1})
 	snap := loadSnapshot(t, fmt.Sprintf(`link "foo" { source = %q }`, schemaURL))
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
-			Config:      providerBlock(url, "") + "resource \"terralink_foo_widget\" \"w\" {\n  name = \"w\"\n  region = \"eu-west\"\n}\n",
+			Config:      providerBlock(url, "") + "resource \"tl_foo_widget\" \"w\" {\n  name = \"w\"\n  region = \"eu-west\"\n}\n",
 			ExpectError: regexp.MustCompile(`(?s)Create outcome unknown.*import it`),
 		}},
 	})
@@ -167,9 +167,9 @@ func TestAccIdempotentCreateRetry(t *testing.T) {
 		linktest.Fault{Op: "create", Kind: linktest.DropResponse, Times: 1},
 		linktest.Fault{Op: "read", Kind: linktest.RateLimited, Times: 1, RetryAfter: time.Second})
 	snap := loadSnapshot(t, fmt.Sprintf(`link "platform" { source = %q }`, schemaURL))
-	config := providerBlock(url, "") + "resource \"terralink_platform_service\" \"s\" {\n  name = \"api\"\n  container = { image = \"x\" }\n}\n"
+	config := providerBlock(url, "") + "resource \"tl_platform_service\" \"s\" {\n  name = \"api\"\n  container = { image = \"x\" }\n}\n"
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
 			Config: config,
 			Check: func(*terraform.State) error {
@@ -194,9 +194,9 @@ func TestAccReadAfterWrite(t *testing.T) {
 	frozen, _ := opslink.New(s)
 	url, _, schemaURL := serve(t, frozen)
 	snap := loadSnapshot(t, fmt.Sprintf(`link "ops" { source = %q }`, schemaURL))
-	config := providerBlock(url, "") + "resource \"terralink_ops_record\" \"r\" {\n  value = \"v\"\n}\n"
+	config := providerBlock(url, "") + "resource \"tl_ops_record\" \"r\" {\n  value = \"v\"\n}\n"
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
 			Config: config,
 		}, {

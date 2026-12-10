@@ -102,16 +102,16 @@ func TestSoak(t *testing.T) {
 		"main.tf": `
 terraform {
   required_providers {
-    terralink = { source = "aurimasniekis/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
 variable "n" { type = number }
 variable "generation" { type = string }
-provider "terralink" {
+provider "tl" {
   endpoint    = "` + srv.URL + `"
   max_retries = 5
 }
-resource "terralink_foo_widget" "w" {
+resource "tl_foo_widget" "w" {
   count  = var.n
   name   = "soak-${count.index}"
   region = "eu-west"

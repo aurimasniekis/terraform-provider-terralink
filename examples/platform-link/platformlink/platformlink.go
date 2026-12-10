@@ -253,7 +253,7 @@ func ServiceResource() schema.Resource {
 			Summary:       "A deployed service on the platform.",
 			DescriptionMD: "Deploys a **service**: a container with replicas, volumes, network exposure and labels.",
 			Category:      "Compute",
-			Examples: []schema.Example{{Title: "Web service", HCL: `resource "terralink_platform_service" "web" {
+			Examples: []schema.Example{{Title: "Web service", HCL: `resource "tl_platform_service" "web" {
   name     = "web"
   replicas = 3
   container = {

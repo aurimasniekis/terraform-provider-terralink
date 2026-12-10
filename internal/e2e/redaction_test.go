@@ -56,18 +56,18 @@ func TestCredentialsAreNeverLoggedOrStored(t *testing.T) {
 		"main.tf": `
 terraform {
   required_providers {
-    terralink = { source = "aurimasniekis/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
 variable "token" {
   type      = string
   sensitive = true
 }
-provider "terralink" {
+provider "tl" {
   endpoint = "` + api.URL + `"
   headers  = { Authorization = "Bearer ${var.token}" }
 }
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "redaction"
   region = "eu-west"
 }

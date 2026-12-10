@@ -72,7 +72,7 @@ type Docs struct {
 	DescriptionMD string `json:"description_md,omitempty"`
 	// Category groups types in generated documentation.
 	Category string `json:"category,omitempty"`
-	// Examples are HCL usage examples written with the default "terralink" prefix.
+	// Examples are HCL usage examples written with the default "tl" prefix.
 	Examples []Example `json:"examples,omitempty"`
 	// Notes are callouts rendered in generated documentation.
 	Notes []Note `json:"notes,omitempty"`

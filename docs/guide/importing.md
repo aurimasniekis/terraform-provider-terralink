@@ -30,8 +30,8 @@ terraform import tl_foo_widget.api wdg-0123456789ab
 
 `terraform plan -generate-config-out=generated.tf` also works. Terraform writes a resource block from the imported state, using the attributes in the Link's schema.
 
-::: warning Generated configuration with a custom prefix
-With a custom [prefix](../introduction/concepts.md#type-prefix) such as `tl`, Terraform (verified with 1.17) writes `provider = terralink` into the generated block, after the provider's type rather than your local name. Delete that line, or change it to your local name, for example `provider = tl` or `provider = tl.foo_eu`. Otherwise the next run looks for a provider named `terralink` that your configuration does not declare.
+::: warning Fix the provider line in generated configuration
+Terraform (verified with 1.17) writes `provider = terralink` into the generated block, after the provider's type, but your configuration calls the provider `tl`, its [type prefix](../introduction/concepts.md#type-prefix). Delete that line, or change it to your local name, for example `provider = tl` or `provider = tl.foo_eu`. Otherwise the next run looks for a provider named `terralink` that your configuration does not declare.
 :::
 
 If the object does not exist, the error says so and repeats the expected format:

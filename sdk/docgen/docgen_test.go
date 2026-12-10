@@ -31,7 +31,7 @@ func doc() *schema.Document {
 			"thing": {
 				Docs: schema.Docs{
 					Summary:  "A thing.",
-					Examples: []schema.Example{{HCL: "provider \"terralink\" {}\nresource \"terralink_acme_thing\" \"x\" {\n  provider = terralink.eu\n  note = \"```\"\n}\nresource \"terralink_other_thing\" \"y\" {}"}},
+					Examples: []schema.Example{{HCL: "provider \"tl\" {}\nresource \"tl_acme_thing\" \"x\" {\n  provider = tl.eu\n  note = \"```\"\n}\nresource \"tl_other_thing\" \"y\" {}"}},
 				},
 				Identity:  schema.Identity{Attributes: []string{"id"}},
 				Lifecycle: schema.Lifecycle{Update: true, Import: true, NaturalKey: []string{"name"}},
@@ -74,13 +74,13 @@ func TestPagesAndEscaping(t *testing.T) {
 			t.Errorf("unescaped %q in output", bad)
 		}
 	}
-	for _, want := range []string{"## Removed resources", "`terralink_acme_old`: Use thing.", "[`terralink_acme_thing`](resources/thing.md): A thing."} {
+	for _, want := range []string{"## Removed resources", "`tl_acme_old`: Use thing.", "[`tl_acme_thing`](resources/thing.md): A thing."} {
 		if !strings.Contains(index, want) {
 			t.Errorf("index lacks %q", want)
 		}
 	}
 	for _, want := range []string{
-		"# terralink_acme_thing (Resource)",
+		"# tl_acme_thing (Resource)",
 		"- `name` (String) Name &lt;script&gt;. Changing this forces a new object.",
 		"Write-only: sent to the service but never stored",
 		"(Attributes List) (see [below for nested schema](#nested-spec))",
@@ -104,7 +104,7 @@ func TestPagesAndEscaping(t *testing.T) {
 
 func TestPrefixRewrite(t *testing.T) {
 	thing := render(t, "tl")["resources/thing.md"]
-	for _, want := range []string{"# tl_acme_thing (Resource)", `resource "tl_acme_thing" "x"`, "provider = tl.eu", `provider "tl" {}`, `resource "terralink_other_thing"`} {
+	for _, want := range []string{"# tl_acme_thing (Resource)", `resource "tl_acme_thing" "x"`, "provider = tl.eu", `provider "tl" {}`, `resource "tl_other_thing"`} {
 		if !strings.Contains(thing, want) {
 			t.Errorf("lacks %q", want)
 		}

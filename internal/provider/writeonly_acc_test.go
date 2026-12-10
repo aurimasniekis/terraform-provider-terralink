@@ -29,7 +29,7 @@ func TestAccWriteOnly(t *testing.T) {
 	snap := loadSnapshot(t, fmt.Sprintf(`link "ops" { source = %q }`, schemaURL))
 	cfg := func(value string, version int) string {
 		return providerBlock(url, "") + fmt.Sprintf(`
-resource "terralink_ops_secret" "s" {
+resource "tl_ops_secret" "s" {
   name          = "db"
   value_wo      = %q
   value_version = %d
@@ -38,13 +38,13 @@ resource "terralink_ops_secret" "s" {
 	}
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipBelow(tfversion.Version1_11_0)},
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{
 			{
 				Config: cfg("first", 1),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("terralink_ops_secret.s", "fingerprint", fp("first")),
-					resource.TestCheckNoResourceAttr("terralink_ops_secret.s", "value_wo"),
+					resource.TestCheckResourceAttr("tl_ops_secret.s", "fingerprint", fp("first")),
+					resource.TestCheckNoResourceAttr("tl_ops_secret.s", "value_wo"),
 				),
 			},
 			{
@@ -52,16 +52,16 @@ resource "terralink_ops_secret" "s" {
 				// Terraform cannot see it. That is why the version exists.
 				Config:           cfg("second", 1),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
-				Check:            resource.TestCheckResourceAttr("terralink_ops_secret.s", "fingerprint", fp("first")),
+				Check:            resource.TestCheckResourceAttr("tl_ops_secret.s", "fingerprint", fp("first")),
 			},
 			{
 				Config: cfg("second", 2),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction("terralink_ops_secret.s", plancheck.ResourceActionUpdate),
+					plancheck.ExpectResourceAction("tl_ops_secret.s", plancheck.ResourceActionUpdate),
 				}},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("terralink_ops_secret.s", "fingerprint", fp("second")),
-					resource.TestCheckNoResourceAttr("terralink_ops_secret.s", "value_wo"),
+					resource.TestCheckResourceAttr("tl_ops_secret.s", "fingerprint", fp("second")),
+					resource.TestCheckNoResourceAttr("tl_ops_secret.s", "value_wo"),
 				),
 			},
 		},
@@ -77,9 +77,9 @@ func TestAccWriteOnlyRejectedBefore111(t *testing.T) {
 	snap := loadSnapshot(t, fmt.Sprintf(`link "ops" { source = %q }`, schemaURL))
 	resource.Test(t, resource.TestCase{
 		TerraformVersionChecks:   []tfversion.TerraformVersionCheck{tfversion.SkipAbove(version.Must(version.NewVersion("1.10.999")))},
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
-			Config:      providerBlock(url, "") + "resource \"terralink_ops_secret\" \"s\" {\n  name = \"db\"\n  value_wo = \"x\"\n}\n",
+			Config:      providerBlock(url, "") + "resource \"tl_ops_secret\" \"s\" {\n  name = \"db\"\n  value_wo = \"x\"\n}\n",
 			ExpectError: regexp.MustCompile(`(?i)write-?only`),
 		}},
 	})

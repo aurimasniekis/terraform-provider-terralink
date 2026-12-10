@@ -8,7 +8,7 @@ Foo Link is the reference Link. It manages **widgets** with:
 - `region`, which forces replacement when it changes
 - a `size` with a default and a range validator
 - a `tags` map
-- a `terralink_foo_widget` data source
+- a `tl_foo_widget` data source
 
 | Path | What it is |
 |---|---|
@@ -16,8 +16,8 @@ Foo Link is the reference Link. It manages **widgets** with:
 | `cmd/foo-gateway/` | An HTTP gateway with the service's own bearer-token middleware |
 | `cmd/foo-export/` | Writes the schema document as a static file |
 | `schemas/foo.schema.json` | The exported schema (`foo-export` output) |
-| `terraform/gateway-hosted/` | Definitions fetched from the gateway; default `terralink_` prefix |
-| `terraform/static/` | Definitions from the checked-in file; `tl_` prefix; two servers via aliases |
+| `terraform/gateway-hosted/` | Definitions fetched from the gateway |
+| `terraform/static/` | Definitions from the checked-in file; two servers via aliases |
 
 > [!WARNING]
 > Reference implementation only. Widgets are lost when the gateway stops, and the tokens are static development values.
@@ -72,8 +72,8 @@ terraform apply
 Expected output (IDs and times differ):
 
 ```text
-  # terralink_foo_widget.example will be created
-  + resource "terralink_foo_widget" "example" {
+  # tl_foo_widget.example will be created
+  + resource "tl_foo_widget" "example" {
       + created_at         = (known after apply)
       + id                 = (known after apply)
       + name               = "example"
@@ -82,14 +82,14 @@ Expected output (IDs and times differ):
       + tags               = {
           + "team" = "platform"
         }
-      + terralink_contract = "sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231"
+      + terralink_contract = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
       + token              = (sensitive value)
     }
 ...
 Warning: Terralink: Link "foo" is not pinned
 
 Link "foo" is not pinned. Fetched version 1.0.0 with digest
-sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231 from
+sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532 from
 http://127.0.0.1:8080/terralink/v1/links/foo/schema and recorded it in
 .terralink.cache. ...
 
@@ -114,8 +114,8 @@ Things to try:
 terraform plan                       # No changes. (definitions come from the cache)
 
 # Import an existing widget
-terraform state rm terralink_foo_widget.example
-terraform import terralink_foo_widget.example "$(terraform output -raw widget_id)"   # Import successful!
+terraform state rm tl_foo_widget.example
+terraform import tl_foo_widget.example "$(terraform output -raw widget_id)"   # Import successful!
 
 # Wrong credentials: the service rejects them and Terralink reports it clearly
 TF_VAR_foo_api_token=wrong terraform plan
@@ -125,7 +125,7 @@ TF_VAR_foo_api_token=wrong terraform plan
 
 To adopt new definitions deliberately, for example after the Link is upgraded, set a new `digest` pin in `terralink.hcl` or run once with `TERRALINK_REFRESH=foo`.
 
-## 4. Static definitions, custom prefix, two servers
+## 4. Static definitions, two servers
 
 ```sh
 cd examples/foo-link/terraform/static
@@ -142,7 +142,6 @@ tl_foo_widget.primary: Creation complete after 0s [id=wdg-b0e3383b6265]
 Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
 ```
 
-- `prefix = "tl"` in `terralink.hcl` names the types `tl_foo_*`, so the provider's local name in `required_providers` must also be `tl`.
 - Each provider alias sets `link = "foo"` and its own `endpoint`. `tl_foo_widget.primary` is created on `:8080` and `tl_foo_widget.secondary` on `:8081`.
 - File sources are read directly and never cached.
 

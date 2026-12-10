@@ -124,7 +124,7 @@
         "description_md": "Manages a **widget** in the Foo service. Changing `region` replaces the widget.",
         "examples": [
           {
-            "hcl": "resource \"terralink_foo_widget\" \"example\" {\n  name   = \"example\"\n  region = \"eu-west\"\n  tags = {\n    team = \"platform\"\n  }\n}\n",
+            "hcl": "resource \"tl_foo_widget\" \"example\" {\n  name   = \"example\"\n  region = \"eu-west\"\n  tags = {\n    team = \"platform\"\n  }\n}\n",
             "title": "Basic widget"
           }
         ],

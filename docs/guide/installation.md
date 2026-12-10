@@ -29,7 +29,7 @@ Once it is published, declare the provider as usual. Remember that the local nam
 ```hcl
 terraform {
   required_providers {
-    terralink = {
+    tl = {
       source  = "aurimasniekis/terralink"
       version = "~> 0.1"
     }

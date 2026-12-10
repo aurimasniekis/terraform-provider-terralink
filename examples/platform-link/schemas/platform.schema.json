@@ -293,7 +293,7 @@
         "description_md": "Deploys a **service**: a container with replicas, volumes, network exposure and labels.",
         "examples": [
           {
-            "hcl": "resource \"terralink_platform_service\" \"web\" {\n  name     = \"web\"\n  replicas = 3\n  container = {\n    image = \"nginx:1.27\"\n  }\n}\n",
+            "hcl": "resource \"tl_platform_service\" \"web\" {\n  name     = \"web\"\n  replicas = 3\n  container = {\n    image = \"nginx:1.27\"\n  }\n}\n",
             "title": "Web service"
           }
         ],

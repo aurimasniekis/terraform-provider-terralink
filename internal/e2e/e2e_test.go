@@ -154,9 +154,17 @@ terraform {
 }
 `
 
+const requiredTerralink = `
+terraform {
+  required_providers {
+    terralink = { source = "aurimasniekis/terralink" }
+  }
+}
+`
+
 // Two aliases of the same Link, each pointing at a different server, with
-// a custom prefix. Terraform runs these as separate, concurrent provider
-// processes that all resolve the same .terralink.cache.
+// a custom prefix ("terralink" instead of the default "tl"). Terraform runs
+// these as separate, concurrent provider processes that all resolve the same .terralink.cache.
 func TestAliasesTalkToTheirOwnServers(t *testing.T) {
 	euStore, usStore := foolink.NewStore(), foolink.NewStore()
 	euFrozen, _ := foolink.New(euStore)
@@ -164,39 +172,39 @@ func TestAliasesTalkToTheirOwnServers(t *testing.T) {
 	euURL, usURL := gatewayFor(t, euFrozen), gatewayFor(t, usFrozen)
 
 	w := newWorkspace(t, map[string]string{
-		"terralink.hcl": fmt.Sprintf("terralink {\n  version = 1\n  prefix  = \"tl\"\n}\n\nlink \"foo\" {\n  source = \"%s/terralink/v1/links/foo/schema\"\n  digest = %q\n}\n", euURL, euFrozen.Digest()),
-		"main.tf": requiredTL + fmt.Sprintf(`
-provider "tl" {
+		"terralink.hcl": fmt.Sprintf("terralink {\n  version = 1\n  prefix  = \"terralink\"\n}\n\nlink \"foo\" {\n  source = \"%s/terralink/v1/links/foo/schema\"\n  digest = %q\n}\n", euURL, euFrozen.Digest()),
+		"main.tf": requiredTerralink + fmt.Sprintf(`
+provider "terralink" {
   alias    = "eu"
   link     = "foo"
   endpoint = %q
 }
 
-provider "tl" {
+provider "terralink" {
   alias    = "us"
   link     = "foo"
   endpoint = %q
 }
 
-resource "tl_foo_widget" "eu" {
-  provider = tl.eu
+resource "terralink_foo_widget" "eu" {
+  provider = terralink.eu
   name     = "eu-widget"
   region   = "eu-west"
 }
 
-resource "tl_foo_widget" "us" {
-  provider = tl.us
+resource "terralink_foo_widget" "us" {
+  provider = terralink.us
   name     = "us-widget"
   region   = "us-east"
 }
 
-data "tl_foo_widget" "us" {
-  provider = tl.us
-  id       = tl_foo_widget.us.id
+data "terralink_foo_widget" "us" {
+  provider = terralink.us
+  id       = terralink_foo_widget.us.id
 }
 
 output "us_name" {
-  value = data.tl_foo_widget.us.name
+  value = data.terralink_foo_widget.us.name
 }
 `, euURL, usURL),
 	})
@@ -233,9 +241,9 @@ output "us_name" {
 	if err := json.Unmarshal([]byte(schemaOut), &ps); err != nil {
 		t.Fatal(err)
 	}
-	rs := ps.ProviderSchemas["registry.terraform.io/aurimasniekis/terralink"].ResourceSchemas["tl_foo_widget"]
+	rs := ps.ProviderSchemas["registry.terraform.io/aurimasniekis/terralink"].ResourceSchemas["terralink_foo_widget"]
 	if !strings.Contains(rs.Block.Description, "widget") {
-		t.Fatalf("tl_foo_widget missing or undocumented in providers schema -json: %+v", ps)
+		t.Fatalf("terralink_foo_widget missing or undocumented in providers schema -json: %+v", ps)
 	}
 
 	w.mustRun(nil, "destroy", "-auto-approve", "-input=false")
@@ -259,13 +267,13 @@ func TestSavedPlanRejectsContractChange(t *testing.T) {
 		"main.tf": `
 terraform {
   required_providers {
-    terralink = { source = "aurimasniekis/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
-provider "terralink" {
+provider "tl" {
   endpoint = "` + runtimeURL + `"
 }
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "a"
   region = "eu-west"
 }
@@ -308,13 +316,13 @@ func TestOfflineWithCommittedCache(t *testing.T) {
 		"main.tf": `
 terraform {
   required_providers {
-    terralink = { source = "aurimasniekis/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
-provider "terralink" {
+provider "tl" {
   endpoint = "` + runtimeURL + `"
 }
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "offline"
   region = "eu-west"
 }
@@ -332,7 +340,7 @@ resource "terralink_foo_widget" "a" {
 }
 
 // Changing the type prefix is a refactor, not a replacement: a moved block
-// carries state from tl_foo_widget to terralink_foo_widget through
+// carries state from terralink_foo_widget to tl_foo_widget (the default) through
 // MoveState, and the remote object is untouched.
 func TestPrefixChangeWithMovedBlock(t *testing.T) {
 	requireTerraform(t, 1, 8, "moved blocks across resource types")
@@ -343,12 +351,12 @@ func TestPrefixChangeWithMovedBlock(t *testing.T) {
 		return fmt.Sprintf("terralink {\n  version = 1\n  prefix  = %q\n}\n\nlink \"foo\" {\n  source = \"%s/terralink/v1/links/foo/schema\"\n}\n", prefix, url)
 	}
 	w := newWorkspace(t, map[string]string{
-		"terralink.hcl": hcl("tl"),
-		"main.tf": requiredTL + fmt.Sprintf(`
-provider "tl" {
+		"terralink.hcl": hcl("terralink"),
+		"main.tf": requiredTerralink + fmt.Sprintf(`
+provider "terralink" {
   endpoint = %q
 }
-resource "tl_foo_widget" "a" {
+resource "terralink_foo_widget" "a" {
   name   = "moved"
   region = "eu-west"
 }
@@ -360,35 +368,35 @@ resource "tl_foo_widget" "a" {
 		t.Fatalf("widgets: %v", ids)
 	}
 
-	if err := os.WriteFile(filepath.Join(w.dir, "terralink.hcl"), []byte(hcl("terralink")), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(w.dir, "terralink.hcl"), []byte(hcl("tl")), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(w.dir, "main.tf"), []byte(fmt.Sprintf(`
 terraform {
   required_providers {
-    terralink = { source = "aurimasniekis/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
-provider "terralink" {
+provider "tl" {
   endpoint = %q
 }
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "moved"
   region = "eu-west"
 }
 moved {
-  from = tl_foo_widget.a
-  to   = terralink_foo_widget.a
+  from = terralink_foo_widget.a
+  to   = tl_foo_widget.a
 }
 `, url)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out := w.mustRun(nil, "plan", "-input=false", "-no-color")
-	if !strings.Contains(out, "has moved to terralink_foo_widget.a") || !strings.Contains(out, "0 to add, 0 to change, 0 to destroy") {
+	if !strings.Contains(out, "has moved to tl_foo_widget.a") || !strings.Contains(out, "0 to add, 0 to change, 0 to destroy") {
 		t.Fatalf("expected a pure move:\n%s", out)
 	}
 	w.mustRun(nil, "apply", "-auto-approve", "-input=false")
-	if got := strings.TrimSpace(w.mustRun(nil, "state", "list")); got != "terralink_foo_widget.a" {
+	if got := strings.TrimSpace(w.mustRun(nil, "state", "list")); got != "tl_foo_widget.a" {
 		t.Fatalf("state list = %q", got)
 	}
 	if now := store.IDs(); len(now) != 1 || now[0] != ids[0] {

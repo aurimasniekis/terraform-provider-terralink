@@ -18,7 +18,7 @@ terralink diff schemas/foo.v1.0.0.json schemas/foo.v1.1.0.json
 ```
 
 ```text
-foo 1.0.0 (sha256:3235198a02ee…) → 1.1.0 (sha256:afe9f545f4e5…)
+foo 1.0.0 (sha256:0ea55008132c…) → 1.1.0 (sha256:885513e8c9e5…)
 
 WARNING  resources.widget.attributes.size: default changed from 1 to 2: instances that do not set it plan an update
 INFO     resources.widget.attributes.labels: attribute added

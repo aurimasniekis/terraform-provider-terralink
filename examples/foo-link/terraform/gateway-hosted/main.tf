@@ -1,6 +1,6 @@
 terraform {
   required_providers {
-    terralink = {
+    tl = {
       source = "aurimasniekis/terralink"
     }
   }
@@ -11,14 +11,14 @@ variable "foo_api_token" {
   sensitive = true
 }
 
-provider "terralink" {
+provider "tl" {
   endpoint = "http://127.0.0.1:8080"
   headers = {
     Authorization = "Bearer ${var.foo_api_token}"
   }
 }
 
-resource "terralink_foo_widget" "example" {
+resource "tl_foo_widget" "example" {
   name   = "example"
   region = "eu-west"
   size   = 3
@@ -27,14 +27,14 @@ resource "terralink_foo_widget" "example" {
   }
 }
 
-data "terralink_foo_widget" "example" {
-  id = terralink_foo_widget.example.id
+data "tl_foo_widget" "example" {
+  id = tl_foo_widget.example.id
 }
 
 output "widget_id" {
-  value = terralink_foo_widget.example.id
+  value = tl_foo_widget.example.id
 }
 
 output "created_at" {
-  value = data.terralink_foo_widget.example.created_at
+  value = data.tl_foo_widget.example.created_at
 }

@@ -1,4 +1,4 @@
-# terralink_foo_widget (Resource)
+# tl_foo_widget (Resource)
 
 A Foo widget.
 
@@ -12,7 +12,7 @@ Manages a **widget** in the Foo service. Changing `region` replaces the widget.
 ### Basic widget
 
 ```hcl
-resource "terralink_foo_widget" "example" {
+resource "tl_foo_widget" "example" {
   name   = "example"
   region = "eu-west"
   tags = {
@@ -50,20 +50,20 @@ Import ID: the widget ID, for example wdg-0123456789ab.
 
 ```hcl
 import {
-  to = terralink_foo_widget.example
+  to = tl_foo_widget.example
   id = "<import ID>"
 }
 ```
 
 ```shell
-terraform import terralink_foo_widget.example '<import ID>'
+terraform import tl_foo_widget.example '<import ID>'
 ```
 
 With Terraform 1.12 or later, you can also import by resource identity:
 
 ```hcl
 import {
-  to       = terralink_foo_widget.example
+  to       = tl_foo_widget.example
   identity = {
     id = "<id>"
   }

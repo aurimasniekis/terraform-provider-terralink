@@ -164,7 +164,7 @@ func (c *Client) Endpoint() string { return redact(c.base) }
 
 // Error is a failed protocol call.
 type Error struct {
-	// Op describes the call, e.g. "create terralink_foo_widget".
+	// Op describes the call, e.g. "create tl_foo_widget".
 	Op string
 	// Code is the protocol error code (protocol.Code*).
 	Code   string

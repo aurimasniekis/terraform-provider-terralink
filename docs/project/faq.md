@@ -24,7 +24,7 @@ The plugin protocol gives providers no cache location. Writing into `.terraform/
 
 ### Why does my type need a prefix, and why must it match `required_providers`?
 
-Terraform infers a resource's provider from the part of its type name before the first underscore: `tl_foo_widget` belongs to the provider with local name `tl`. Terralink lets you choose that prefix. The default is `terralink`. See [ADR 0008](../architecture/adr/0008-type-prefix.md).
+Terraform infers a resource's provider from the part of its type name before the first underscore: `tl_foo_widget` belongs to the provider with local name `tl`. The default prefix is `tl`, and you can choose another in `terralink.hcl`. See [ADR 0008](../architecture/adr/0008-type-prefix.md).
 
 ## Using Links
 

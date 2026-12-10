@@ -1,4 +1,4 @@
-# terralink_foo_widget (Data Source)
+# tl_foo_widget (Data Source)
 
 Looks up a Foo widget by ID.
 

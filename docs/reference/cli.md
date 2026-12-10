@@ -26,8 +26,8 @@ terralink validate foo.schema.json platform.schema.json
 ```
 
 ```text
-foo.schema.json: ok: foo 1.0.0 (1 resources, 1 data sources) sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231
-platform.schema.json: ok: platform 1.0.0 (1 resources, 1 data sources) sha256:e2bd5b3d85ee79b9268a0c0891714cb03a87ddae775108faa860ea4df7507a97
+foo.schema.json: ok: foo 1.0.0 (1 resources, 1 data sources) sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532
+platform.schema.json: ok: platform 1.0.0 (1 resources, 1 data sources) sha256:40b5145b6278938a0f70466ccdeb027c5e0cde4e0f0854ab7add9d06914da3be
 ```
 
 Problems are listed one per line, with their JSON path. These include:
@@ -47,7 +47,7 @@ terralink diff foo-1.0.0.json foo-2.0.0.json
 ```
 
 ```text
-foo 1.0.0 (sha256:3235198a02ee…) → 2.0.0 (sha256:22472e797cbc…)
+foo 1.0.0 (sha256:0ea55008132c…) → 2.0.0 (sha256:4da7c72c997a…)
 
 BREAKING resources.widget.attributes.tags: removed; configurations that set it and references to it fail
 WARNING  resources.widget.attributes.region.validators: validation tightened: existing configurations may no longer validate
@@ -109,7 +109,7 @@ terralink docs --out docs/foo --check foo.schema.json   # in CI
 | Flag | Default | Meaning |
 |---|---|---|
 | `--out DIR` | | **Required.** Directory to write the pages to |
-| `--prefix P` | `terralink` | Type prefix to document. It rewrites type names in the examples. |
+| `--prefix P` | `tl` | Type prefix to document. It rewrites type names in the examples. |
 | `--check` | `false` | Write nothing. Exit with status 1 if any page is missing or out of date. |
 
 See [Publishing reference docs](../authoring/publishing-docs.md).

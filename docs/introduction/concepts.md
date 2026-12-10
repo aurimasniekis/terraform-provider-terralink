@@ -41,14 +41,9 @@ This is what makes a network-defined schema safe: one process can never see two 
 The project file that lists **which** Links a Terraform project uses and **where their definitions come from**. It holds nothing else, so the same file works for every environment.
 
 ```hcl
-terralink {
-  version = 1
-  prefix  = "tl"
-}
-
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231"
+  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
 }
 ```
 
@@ -86,13 +81,22 @@ See [Multiple Links and servers](../guide/multiple-links.md).
 
 ## Type prefix
 
-Every Link type name starts with a **prefix**, `terralink` by default. Set `prefix = "tl"` in `terralink.hcl` to get `tl_foo_widget`. Terraform finds a resource's provider from the part of the type name before the first underscore, so the `required_providers` local name **must** equal the prefix:
+Every Link type name starts with a **prefix**, `tl` by default, so Foo Link's widget is `tl_foo_widget`. Terraform finds a resource's provider from the part of the type name before the first underscore, so the `required_providers` local name **must** equal the prefix:
 
 ```hcl
 terraform {
   required_providers {
     tl = { source = "aurimasniekis/terralink" }
   }
+}
+```
+
+To use another prefix, for example because another provider already uses `tl`, set it in `terralink.hcl` and use the same local name:
+
+```hcl
+terralink {
+  version = 1
+  prefix  = "acme"   # types become acme_foo_widget
 }
 ```
 

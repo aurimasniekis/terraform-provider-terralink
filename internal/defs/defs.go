@@ -27,7 +27,7 @@ import (
 const (
 	FileName       = "terralink.hcl"
 	EnvConfig      = "TERRALINK_CONFIG"
-	DefaultPrefix  = "terralink"
+	DefaultPrefix  = "tl"
 	DefaultTimeout = 30 * time.Second
 	MaxTimeout     = 5 * time.Minute
 	maxConfigBytes = 1 << 20

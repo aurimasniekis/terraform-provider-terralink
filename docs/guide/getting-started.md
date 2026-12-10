@@ -51,7 +51,7 @@ Create `main.tf` in the same directory:
 ```hcl
 terraform {
   required_providers {
-    terralink = { source = "aurimasniekis/terralink" }
+    tl = { source = "aurimasniekis/terralink" }
   }
 }
 
@@ -60,12 +60,12 @@ variable "foo_api_token" {
   sensitive = true
 }
 
-provider "terralink" {
+provider "tl" {
   endpoint = "http://127.0.0.1:8080"
   headers  = { Authorization = "Bearer ${var.foo_api_token}" }
 }
 
-resource "terralink_foo_widget" "example" {
+resource "tl_foo_widget" "example" {
   name   = "example"
   region = "eu-west"
 }

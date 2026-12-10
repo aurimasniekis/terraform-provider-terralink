@@ -1,4 +1,4 @@
-# terralink_platform_service (Data Source)
+# tl_platform_service (Data Source)
 
 Looks up a service by name.
 

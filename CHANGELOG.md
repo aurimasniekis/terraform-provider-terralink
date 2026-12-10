@@ -10,7 +10,7 @@ Nothing has been released yet. The first release will include:
 
 - Typed Link resources and data sources, built from definitions frozen when the provider starts.
 - Definitions declared in `terralink.hcl` (URL or file sources, digest pins, schema-fetch headers and TLS) and recorded in a committed `.terralink.cache`, with offline, readonly and refresh modes.
-- A configurable type prefix, and `moved` support for changing it.
+- Short type names with the default `tl` prefix (`tl_foo_widget`), a configurable prefix, and `moved` support for changing it.
 - One Link per provider configuration, with aliases for several servers.
 - Contract enforcement through `terralink_contract`.
 - Retries with backoff, `Retry-After` and immediate cancellation. Creates are retried only when that is safe.

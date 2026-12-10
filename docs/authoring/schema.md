@@ -129,10 +129,10 @@ Every level carries documentation that reaches users through Terraform tooling. 
   "summary": "A Foo widget.",
   "description_md": "Manages a **widget**. Changing `region` replaces it.",
   "category": "Widgets",
-  "examples": [ { "title": "Basic", "hcl": "resource \"terralink_foo_widget\" \"x\" { … }" } ],
+  "examples": [ { "title": "Basic", "hcl": "resource \"tl_foo_widget\" \"x\" { … }" } ],
   "notes": [ { "kind": "warning", "md": "`token` is stored in state." } ],
   "see_also": ["https://foo.example.com/docs/widgets"]
 }
 ```
 
-Write examples with the default `terralink_` prefix. `terralink validate` parses each example and checks the blocks for your own types: unknown, read-only or missing required arguments are errors. `terralink docs` rewrites examples to a project's prefix. Documentation is part of the digest, so a documentation change is a new contract.
+Write examples with the default `tl_` prefix. `terralink validate` parses each example and checks the blocks for your own types: unknown, read-only or missing required arguments are errors. `terralink docs` rewrites examples to a project's prefix. Documentation is part of the digest, so a documentation change is a new contract.

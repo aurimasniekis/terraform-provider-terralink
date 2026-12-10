@@ -9,14 +9,9 @@ One project often needs several Links, or one Link in several places: a regional
 Declare every Link in `terralink.hcl`:
 
 ```hcl
-terralink {
-  version = 1
-  prefix  = "tl"
-}
-
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231"
+  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
 }
 
 link "platform" {

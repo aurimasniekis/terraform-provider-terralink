@@ -202,7 +202,7 @@ func WidgetResource() schema.Resource {
 			Category:      "Widgets",
 			Examples: []schema.Example{{
 				Title: "Basic widget",
-				HCL: `resource "terralink_foo_widget" "example" {
+				HCL: `resource "tl_foo_widget" "example" {
   name   = "example"
   region = "eu-west"
   tags = {

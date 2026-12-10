@@ -19,7 +19,7 @@ The provider could not build its snapshot, so it exposes **no** Link types. It n
 
 Terraform reports this before it contacts the provider. Check that:
 
-1. The type uses the configured prefix: `prefix = "tl"` gives `tl_foo_widget`, and the default gives `terralink_foo_widget`.
+1. The type uses the configured prefix: the default gives `tl_foo_widget`, and `prefix = "acme"` gives `acme_foo_widget`.
 2. The `required_providers` local name equals the prefix:
    ```hcl
    required_providers {
@@ -53,7 +53,7 @@ Terraform cannot read state for a resource type that no longer exists. Ask the L
 
 ## Generated configuration says `provider = terralink`
 
-`terraform plan -generate-config-out` names the provider by its type, `terralink`, even when your [prefix](../introduction/concepts.md#type-prefix) and `required_providers` local name are something else, such as `tl`. The next run then fails, typically with *Inconsistent dependency lock file*. Delete the `provider` line from the generated block, or set it to your local name or alias. See [Importing](./importing.md).
+`terraform plan -generate-config-out` names the provider by its type, `terralink`, but your `required_providers` local name is the [prefix](../introduction/concepts.md#type-prefix), `tl` by default. The next run then fails, typically with *Inconsistent dependency lock file*. Delete the `provider` line from the generated block, or set it to your local name or alias. See [Importing](./importing.md).
 
 ## Logs
 

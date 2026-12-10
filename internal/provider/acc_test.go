@@ -71,11 +71,11 @@ func TestAccFooWidgetLifecycle(t *testing.T) {
 
 	cfg := func(name, region string) string {
 		return fmt.Sprintf(`
-provider "terralink" {
+provider "tl" {
   endpoint = %q
 }
 
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = %q
   region = %q
   tags = {
@@ -83,46 +83,46 @@ resource "terralink_foo_widget" "a" {
   }
 }
 
-data "terralink_foo_widget" "a" {
-  id = terralink_foo_widget.a.id
+data "tl_foo_widget" "a" {
+  id = tl_foo_widget.a.id
 }
 `, url, name, region)
 	}
 	var firstID string
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{
 			{ // create + data source + computed values
 				Config: cfg("alpha", "eu-west"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestMatchResourceAttr("terralink_foo_widget.a", "id", regexp.MustCompile(`^wdg-`)),
-					resource.TestCheckResourceAttrSet("terralink_foo_widget.a", "created_at"),
-					resource.TestCheckResourceAttrSet("terralink_foo_widget.a", "token"),
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "size", "1"),
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "tags.team", "platform"),
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "terralink_contract", frozen.Digest()),
-					resource.TestCheckResourceAttr("data.terralink_foo_widget.a", "name", "alpha"),
+					resource.TestMatchResourceAttr("tl_foo_widget.a", "id", regexp.MustCompile(`^wdg-`)),
+					resource.TestCheckResourceAttrSet("tl_foo_widget.a", "created_at"),
+					resource.TestCheckResourceAttrSet("tl_foo_widget.a", "token"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "size", "1"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "tags.team", "platform"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "terralink_contract", frozen.Digest()),
+					resource.TestCheckResourceAttr("data.tl_foo_widget.a", "name", "alpha"),
 					func(s *terraform.State) error {
-						firstID = s.RootModule().Resources["terralink_foo_widget.a"].Primary.Attributes["id"]
+						firstID = s.RootModule().Resources["tl_foo_widget.a"].Primary.Attributes["id"]
 						return nil
 					},
 				),
 			},
 			{ // import
-				ResourceName:      "terralink_foo_widget.a",
+				ResourceName:      "tl_foo_widget.a",
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
 			{ // in-place update keeps the id
 				Config: cfg("beta", "eu-west"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction("terralink_foo_widget.a", plancheck.ResourceActionUpdate),
+					plancheck.ExpectResourceAction("tl_foo_widget.a", plancheck.ResourceActionUpdate),
 				}},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "name", "beta"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "name", "beta"),
 					func(s *terraform.State) error {
-						if id := s.RootModule().Resources["terralink_foo_widget.a"].Primary.Attributes["id"]; id != firstID {
+						if id := s.RootModule().Resources["tl_foo_widget.a"].Primary.Attributes["id"]; id != firstID {
 							return fmt.Errorf("update changed id from %s to %s", firstID, id)
 						}
 						return nil
@@ -132,10 +132,10 @@ data "terralink_foo_widget" "a" {
 			{ // replace-on-change attribute
 				Config: cfg("beta", "us-east"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction("terralink_foo_widget.a", plancheck.ResourceActionReplace),
+					plancheck.ExpectResourceAction("tl_foo_widget.a", plancheck.ResourceActionReplace),
 				}},
 				Check: func(s *terraform.State) error {
-					if id := s.RootModule().Resources["terralink_foo_widget.a"].Primary.Attributes["id"]; id == firstID {
+					if id := s.RootModule().Resources["tl_foo_widget.a"].Primary.Attributes["id"]; id == firstID {
 						return fmt.Errorf("replacement kept id %s", id)
 					}
 					return nil
@@ -145,14 +145,14 @@ data "terralink_foo_widget" "a" {
 				PreConfig: func() { store.SetName(widgetID(store), "drifted") },
 				Config:    cfg("beta", "us-east"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction("terralink_foo_widget.a", plancheck.ResourceActionUpdate),
+					plancheck.ExpectResourceAction("tl_foo_widget.a", plancheck.ResourceActionUpdate),
 				}},
 			},
 			{ // remote deletion -> re-create
 				PreConfig: func() { store.Remove(widgetID(store)) },
 				Config:    cfg("beta", "us-east"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction("terralink_foo_widget.a", plancheck.ResourceActionCreate),
+					plancheck.ExpectResourceAction("tl_foo_widget.a", plancheck.ResourceActionCreate),
 				}},
 			},
 			{ // validation from the frozen schema, before any API call
@@ -194,13 +194,13 @@ func TestAccIncompatibleGateway(t *testing.T) {
 	t.Cleanup(other.Close)
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
 			Config: fmt.Sprintf(`
-provider "terralink" {
+provider "tl" {
   endpoint = %q
 }
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "a"
   region = "eu-west"
 }
@@ -213,10 +213,10 @@ resource "terralink_foo_widget" "a" {
 func TestAccInitFailureExposesNoTypes(t *testing.T) {
 	p := provider.New("test", "", nil, fmt.Errorf("link %q: fetch definitions: connection refused", "foo"))
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"terralink": providerserver.NewProtocol6WithError(p)},
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"tl": providerserver.NewProtocol6WithError(p)},
 		Steps: []resource.TestStep{{
-			Config:      `resource "terralink_foo_widget" "a" {}`,
-			ExpectError: regexp.MustCompile(`Terralink could not\s+load Link definitions`),
+			Config:      `resource "tl_foo_widget" "a" {}`,
+			ExpectError: regexp.MustCompile(`Terralink\s+could\s+not\s+load\s+Link\s+definitions`),
 		}},
 	})
 }
@@ -244,16 +244,16 @@ func TestAccAliasForOtherLinkIsRejected(t *testing.T) {
 	snap := loadSnapshot(t, fmt.Sprintf("link \"foo\" { source = %q }\nlink \"bar\" { source = %q }\n", foo, filepath.Join(dir, "bar.json")))
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
 			Config: fmt.Sprintf(`
-provider "terralink" {
+provider "tl" {
   alias    = "bar"
   link     = "bar"
   endpoint = %q
 }
-resource "terralink_foo_widget" "a" {
-  provider = terralink.bar
+resource "tl_foo_widget" "a" {
+  provider = tl.bar
   name     = "a"
   region   = "eu-west"
 }
@@ -279,7 +279,7 @@ func TestProviderSchemaIsStable(t *testing.T) {
 			t.Fatalf("schema error: %s: %s", d.Summary, d.Detail)
 		}
 	}
-	want := []string{"terralink_foo_widget"}
+	want := []string{"tl_foo_widget"}
 	for _, name := range want {
 		if _, ok := first.ResourceSchemas[name]; !ok {
 			t.Fatalf("missing resource %s; have %v", name, keys(first.ResourceSchemas))
@@ -288,7 +288,7 @@ func TestProviderSchemaIsStable(t *testing.T) {
 			t.Fatalf("missing data source %s", name)
 		}
 	}
-	desc := first.ResourceSchemas["terralink_foo_widget"].Block.Description
+	desc := first.ResourceSchemas["tl_foo_widget"].Block.Description
 	if !strings.Contains(desc, "Manages a **widget** in the Foo service") {
 		t.Fatalf("documentation metadata not exposed: %q", desc)
 	}

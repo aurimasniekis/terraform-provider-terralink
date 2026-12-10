@@ -1,5 +1,4 @@
-# The prefix in terralink.hcl is "tl", so the provider's local name is tl
-# and types are named tl_foo_<type>.
+# Link types are named tl_<link>_<type>, so the provider's local name is tl.
 terraform {
   required_providers {
     tl = {

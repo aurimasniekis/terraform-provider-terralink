@@ -25,15 +25,15 @@ With Terraform 1.12 or later, the provider records resource identity for eligibl
 
 ## Changing the type prefix
 
-To rename `terralink_foo_widget` to `tl_foo_widget`:
+To rename `tl_foo_widget` to `acme_foo_widget`:
 
-1. Set `prefix = "tl"` in `terralink.hcl`, and rename the `required_providers` entry and the provider blocks to `tl`.
+1. Set `prefix = "acme"` in the `terralink` block of `terralink.hcl`, and rename the `required_providers` entry and the provider blocks to `acme`.
 2. Rename the resources in your configuration, and add a `moved` block for each one (Terraform 1.8 or later):
 
    ```hcl
    moved {
-     from = terralink_foo_widget.a
-     to   = tl_foo_widget.a
+     from = tl_foo_widget.a
+     to   = acme_foo_widget.a
    }
    ```
 

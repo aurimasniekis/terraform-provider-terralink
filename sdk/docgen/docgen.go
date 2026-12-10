@@ -21,7 +21,7 @@ import (
 
 // DefaultPrefix is the type prefix Terralink uses when terralink.hcl sets
 // none. Examples in definitions are written with it.
-const DefaultPrefix = "terralink"
+const DefaultPrefix = "tl"
 
 // ContractAttribute is the computed attribute the provider adds to every
 // resource.

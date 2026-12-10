@@ -89,15 +89,15 @@ func TestDocsCommand(t *testing.T) {
 	if code := run(context.Background(), []string{"docs", "--out", dir, "--check", src}, &out, &errOut); code != 1 {
 		t.Fatalf("--check on an empty directory: exit %d", code)
 	}
-	if code := run(context.Background(), []string{"docs", "--out", dir, "--prefix", "tl", src}, &out, &errOut); code != 0 {
+	if code := run(context.Background(), []string{"docs", "--out", dir, "--prefix", "acme", src}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 	page, err := os.ReadFile(filepath.Join(dir, "resources", "widget.md"))
-	if err != nil || !strings.Contains(string(page), "# tl_foo_widget (Resource)") || !strings.Contains(string(page), `resource "tl_foo_widget"`) {
+	if err != nil || !strings.Contains(string(page), "# acme_foo_widget (Resource)") || !strings.Contains(string(page), `resource "acme_foo_widget"`) {
 		t.Fatalf("page not rendered with the prefix: %v\n%s", err, page)
 	}
 	errOut.Reset()
-	if code := run(context.Background(), []string{"docs", "--out", dir, "--prefix", "tl", "--check", src}, &out, &errOut); code != 0 {
+	if code := run(context.Background(), []string{"docs", "--out", dir, "--prefix", "acme", "--check", src}, &out, &errOut); code != 0 {
 		t.Fatalf("--check after writing: exit %d: %s", code, errOut.String())
 	}
 	if code := run(context.Background(), []string{"docs", "--out", dir, "--check", src}, &out, &errOut); code != 1 {
@@ -116,11 +116,11 @@ func TestValidateChecksExamples(t *testing.T) {
 	}
 	d := p.Document
 	d.Resources["widget"].Docs.Examples = []schema.Example{
-		{HCL: "resource \"terralink_foo_widget\" \"a\" {\n  name = \"a\"\n  colour = \"red\"\n  id = \"x\"\n  count = 2\n}\nresource \"terralink_foo_gadget\" \"b\" {}\nresource \"aws_s3_bucket\" \"ignored\" { anything = 1 }"},
-		{HCL: "resource \"terralink_foo_widget\" {"},
+		{HCL: "resource \"tl_foo_widget\" \"a\" {\n  name = \"a\"\n  colour = \"red\"\n  id = \"x\"\n  count = 2\n}\nresource \"tl_foo_gadget\" \"b\" {}\nresource \"aws_s3_bucket\" \"ignored\" { anything = 1 }"},
+		{HCL: "resource \"tl_foo_widget\" {"},
 	}
 	problems := strings.Join(checkExamples(d), "\n")
-	for _, want := range []string{`unknown argument "colour"`, `"id" is read-only`, `missing required argument "region"`, `"terralink_foo_gadget": the Link defines no such type`, "examples[1]: invalid HCL"} {
+	for _, want := range []string{`unknown argument "colour"`, `"id" is read-only`, `missing required argument "region"`, `"tl_foo_gadget": the Link defines no such type`, "examples[1]: invalid HCL"} {
 		if !strings.Contains(problems, want) {
 			t.Errorf("missing problem %q in:\n%s", want, problems)
 		}

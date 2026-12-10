@@ -123,25 +123,25 @@ func TestAccDeclarativeStateUpgrade(t *testing.T) {
 	snap0 := loadSnapshot(t, fmt.Sprintf(`link "foo" { source = %q }`, write(v0, "v0.json")))
 	snap1 := loadSnapshot(t, fmt.Sprintf(`link "foo" { source = %q }`, write(v1, "v1.json")))
 
-	provider := fmt.Sprintf("provider \"terralink\" {\n  endpoint = %q\n}\n", srv.URL)
+	provider := fmt.Sprintf("provider \"tl\" {\n  endpoint = %q\n}\n", srv.URL)
 	resource.Test(t, resource.TestCase{
 		Steps: []resource.TestStep{
 			{
-				ProtoV6ProviderFactories: factories("terralink", snap0),
+				ProtoV6ProviderFactories: factories("tl", snap0),
 				Config: provider + `
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   label  = "upgraded"
   region = "eu-west"
 }`,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "label", "upgraded"),
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "legacy", "v0"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "label", "upgraded"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "legacy", "v0"),
 				),
 			},
 			{
-				ProtoV6ProviderFactories: factories("terralink", snap1),
+				ProtoV6ProviderFactories: factories("tl", snap1),
 				Config: provider + `
-resource "terralink_foo_widget" "a" {
+resource "tl_foo_widget" "a" {
   name   = "upgraded"
   region = "eu-west"
 }`,
@@ -149,9 +149,9 @@ resource "terralink_foo_widget" "a" {
 					plancheck.ExpectEmptyPlan(),
 				}},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("terralink_foo_widget.a", "name", "upgraded"),
-					resource.TestCheckNoResourceAttr("terralink_foo_widget.a", "label"),
-					resource.TestCheckNoResourceAttr("terralink_foo_widget.a", "legacy"),
+					resource.TestCheckResourceAttr("tl_foo_widget.a", "name", "upgraded"),
+					resource.TestCheckNoResourceAttr("tl_foo_widget.a", "label"),
+					resource.TestCheckNoResourceAttr("tl_foo_widget.a", "legacy"),
 				),
 			},
 		},

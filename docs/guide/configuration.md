@@ -12,14 +12,14 @@ Terraform requests provider schemas before it evaluates provider blocks. That is
 ## `terralink.hcl`
 
 ```hcl
-terralink {
-  version = 1        # required if the block is present
-  prefix  = "tl"     # optional, default "terralink"
+terralink {           # optional block
+  version = 1         # required if the block is present
+  prefix  = "acme"    # optional, default "tl"
 }
 
 link "foo" {
   source  = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest  = "sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231"
+  digest  = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
   headers = { Authorization = "Bearer ${env("FOO_SCHEMA_TOKEN")}" }
   timeout = "10s"
   tls {
@@ -40,7 +40,7 @@ link "platform" {
 | Argument | Description |
 |---|---|
 | `version` | File format version. Must be `1`. |
-| `prefix` | Type-name prefix: `^[a-z][a-z0-9]{0,31}$`, without underscores. Types are named `<prefix>_<link>_<type>`. The `required_providers` local name **must** equal the prefix. To change it later without recreating anything, add `moved` blocks from the old type names to the new ones (Terraform ≥ 1.8). |
+| `prefix` | Type-name prefix, default `tl`: `^[a-z][a-z0-9]{0,31}$`, without underscores. Types are named `<prefix>_<link>_<type>`. The `required_providers` local name **must** equal the prefix. To change it later without recreating anything, add `moved` blocks from the old type names to the new ones (Terraform ≥ 1.8). |
 
 ### `link "<id>"` block
 

@@ -29,7 +29,7 @@ func platformGateway(t *testing.T) (string, *platformlink.Store, *link.Frozen) {
 }
 
 const fullService = `
-resource "terralink_platform_service" "s" {
+resource "tl_platform_service" "s" {
   name     = "api"
   replicas = %d
   cpu      = %s
@@ -61,22 +61,22 @@ resource "terralink_platform_service" "s" {
   }
 }
 
-data "terralink_platform_service" "s" {
-  name = terralink_platform_service.s.name
+data "tl_platform_service" "s" {
+  name = tl_platform_service.s.name
 }
 `
 
 func TestAccPlatformServiceFullSchema(t *testing.T) {
 	url, store, _ := platformGateway(t)
 	snap := loadSnapshot(t, fmt.Sprintf(`link "platform" { source = "%s/terralink/v1/links/platform/schema" }`, url))
-	provider := fmt.Sprintf("provider \"terralink\" {\n  endpoint = %q\n}\n", url)
+	provider := fmt.Sprintf("provider \"tl\" {\n  endpoint = %q\n}\n", url)
 	cfg := func(replicas int, cpu, cidrs, image string) string {
 		return provider + fmt.Sprintf(fullService, replicas, cpu, cidrs, image)
 	}
-	const r = "terralink_platform_service.s"
+	const r = "tl_platform_service.s"
 
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{
 			{
 				Config: cfg(3, "1.000000000000000000000000001", `"10.0.0.0/8", "192.168.0.0/16"`, "nginx:1.27"),
@@ -101,8 +101,8 @@ func TestAccPlatformServiceFullSchema(t *testing.T) {
 					resource.TestCheckResourceAttr(r, "status.phase", "running"),
 					resource.TestCheckResourceAttr(r, "status.ready_replicas", "3"),
 					resource.TestCheckResourceAttrSet(r, "api_key"),
-					resource.TestCheckResourceAttr("data.terralink_platform_service.s", "cpu", "1.000000000000000000000000001"),
-					resource.TestCheckResourceAttr("data.terralink_platform_service.s", "status.ready_replicas", "3"),
+					resource.TestCheckResourceAttr("data.tl_platform_service.s", "cpu", "1.000000000000000000000000001"),
+					resource.TestCheckResourceAttr("data.tl_platform_service.s", "status.ready_replicas", "3"),
 				),
 			},
 			{ // reordering a set is not a change
@@ -145,11 +145,11 @@ func TestAccPlatformServiceFullSchema(t *testing.T) {
 				},
 			},
 			{ // nested validator
-				Config:      provider + `resource "terralink_platform_service" "bad" {` + "\n" + `  name = "bad"` + "\n" + `  container = { image = "x" }` + "\n" + `  volume = [{ name = "v", size_gb = 0, mount_path = "/v" }]` + "\n}\n",
+				Config:      provider + `resource "tl_platform_service" "bad" {` + "\n" + `  name = "bad"` + "\n" + `  container = { image = "x" }` + "\n" + `  volume = [{ name = "v", size_gb = 0, mount_path = "/v" }]` + "\n}\n",
 				ExpectError: regexp.MustCompile(`must be at least 1`),
 			},
 			{ // collection size validator
-				Config:      provider + `resource "terralink_platform_service" "bad" {` + "\n" + `  name = "bad"` + "\n" + `  container = { image = "x" }` + "\n" + `  ports = []` + "\n}\n",
+				Config:      provider + `resource "tl_platform_service" "bad" {` + "\n" + `  name = "bad"` + "\n" + `  container = { image = "x" }` + "\n" + `  ports = []` + "\n}\n",
 				ExpectError: regexp.MustCompile(`at least 1 elements`),
 			},
 			{ // valid again, so the post-test destroy can run
@@ -170,15 +170,15 @@ func TestAccPlatformServiceFullSchema(t *testing.T) {
 func TestAccPlatformServiceDefaults(t *testing.T) {
 	url, store, _ := platformGateway(t)
 	snap := loadSnapshot(t, fmt.Sprintf(`link "platform" { source = "%s/terralink/v1/links/platform/schema" }`, url))
-	const r = "terralink_platform_service.min"
+	const r = "tl_platform_service.min"
 	resource.Test(t, resource.TestCase{
-		ProtoV6ProviderFactories: factories("terralink", snap),
+		ProtoV6ProviderFactories: factories("tl", snap),
 		Steps: []resource.TestStep{{
 			Config: fmt.Sprintf(`
-provider "terralink" {
+provider "tl" {
   endpoint = %q
 }
-resource "terralink_platform_service" "min" {
+resource "tl_platform_service" "min" {
   name      = "min"
   container = { image = "busybox" }
 }
@@ -201,10 +201,10 @@ resource "terralink_platform_service" "min" {
 		}, {
 			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 			Config: fmt.Sprintf(`
-provider "terralink" {
+provider "tl" {
   endpoint = %q
 }
-resource "terralink_platform_service" "min" {
+resource "tl_platform_service" "min" {
   name      = "min"
   container = { image = "busybox" }
 }
