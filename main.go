@@ -15,6 +15,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 
+	"github.com/aurimasniekis/terraform-provider-terralink/internal/plog"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/provider"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/snapshot"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/source"
@@ -33,7 +34,7 @@ func main() {
 
 	ctx := context.Background()
 	// Terraform captures provider stderr into its own log (TF_LOG).
-	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	logger := slog.New(plog.New(os.Stderr, slog.LevelInfo))
 	snap, err := snapshot.Load(ctx, snapshot.Options{
 		Fetcher: source.Default{UserAgent: "terraform-provider-terralink/" + version},
 		Logger:  logger,

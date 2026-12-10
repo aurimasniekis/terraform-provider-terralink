@@ -1,11 +1,28 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 
 const repo = 'https://github.com/aurimasniekis/terraform-provider-terralink'
+const site = 'https://aurimasniekis.github.io/terraform-provider-terralink/'
+
+// Versioned docs: the site root is built from main; each released tag listed
+// in versions.json is built separately into v/<tag>/ by
+// scripts/build-docs.sh, which sets DOCS_BASE and DOCS_VERSION.
+const base = process.env.DOCS_BASE ?? '/terraform-provider-terralink/'
+const current = process.env.DOCS_VERSION ?? 'main'
+const released: string[] = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))
+const versionMenu = {
+  text: current === 'main' ? 'main (unreleased)' : current,
+  items: [
+    { text: 'main (unreleased)', link: site },
+    ...released.map((v) => ({ text: v, link: `${site}v/${v}/` })),
+    { text: 'Changelog', link: `${repo}/blob/main/CHANGELOG.md` },
+  ],
+}
 
 export default defineConfig({
   title: 'Terralink',
   description: 'Ship Terraform support for your service as a Link, without writing a provider.',
-  base: '/terraform-provider-terralink/',
+  base,
   cleanUrls: true,
   lastUpdated: false,
   // Fail the build on dead internal links.
@@ -16,6 +33,7 @@ export default defineConfig({
       { text: 'Authoring', link: '/authoring/go-sdk' },
       { text: 'Reference', link: '/reference/protocol' },
       { text: 'Architecture', link: '/architecture/' },
+      versionMenu,
     ],
     sidebar: [
       {
@@ -24,6 +42,7 @@ export default defineConfig({
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Configuration', link: '/guide/configuration' },
           { text: 'Upgrading', link: '/guide/upgrading' },
+          { text: 'Running in production', link: '/guide/operations' },
           { text: 'Troubleshooting', link: '/guide/troubleshooting' },
         ],
       },
@@ -37,11 +56,27 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Example Link reference',
+        collapsed: true,
+        items: [
+          { text: 'Foo Link', link: '/links/foo/' },
+          { text: 'terralink_foo_widget (resource)', link: '/links/foo/resources/widget' },
+          { text: 'terralink_foo_widget (data source)', link: '/links/foo/data-sources/widget' },
+          { text: 'Platform Link', link: '/links/platform/' },
+          { text: 'terralink_platform_service (resource)', link: '/links/platform/resources/service' },
+          { text: 'terralink_platform_service (data source)', link: '/links/platform/data-sources/service' },
+        ],
+      },
+      {
         text: 'Reference',
         items: [
           { text: 'Protocol v1', link: '/reference/protocol' },
           { text: 'Canonical form and digest', link: '/reference/canonical-json' },
         ],
+      },
+      {
+        text: 'Contributing',
+        items: [{ text: 'Releasing', link: '/contributing/releasing' }],
       },
       {
         text: 'Architecture',

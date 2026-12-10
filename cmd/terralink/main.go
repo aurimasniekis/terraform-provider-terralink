@@ -29,6 +29,7 @@ Usage:
   terralink validate <definition.json>...
   terralink diff [--fail-on breaking|warning|never] [--json] <old.json> <new.json>
   terralink conformance --endpoint URL (--schema FILE | --link ID) [flags]
+  terralink docs --out DIR [--prefix P] [--check] <definition.json>
   terralink version
 
 Run "terralink <command> -h" for the flags of a command.
@@ -50,6 +51,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return validate(args[1:], stdout, stderr)
 	case "diff":
 		return diff(args[1:], stdout, stderr)
+	case "docs":
+		return docs(args[1:], stdout, stderr)
 	case "conformance":
 		return runConformance(ctx, args[1:], stdout, stderr)
 	case "version":

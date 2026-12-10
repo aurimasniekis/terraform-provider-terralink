@@ -80,3 +80,26 @@ func TestDiffCommand(t *testing.T) {
 		t.Fatalf("--fail-on never --json: exit %d\n%s", code, out.String())
 	}
 }
+
+func TestDocsCommand(t *testing.T) {
+	dir := t.TempDir()
+	src := "../../examples/foo-link/schemas/foo.schema.json"
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"docs", "--out", dir, "--check", src}, &out, &errOut); code != 1 {
+		t.Fatalf("--check on an empty directory: exit %d", code)
+	}
+	if code := run(context.Background(), []string{"docs", "--out", dir, "--prefix", "tl", src}, &out, &errOut); code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	page, err := os.ReadFile(filepath.Join(dir, "resources", "widget.md"))
+	if err != nil || !strings.Contains(string(page), "# tl_foo_widget (Resource)") || !strings.Contains(string(page), `resource "tl_foo_widget"`) {
+		t.Fatalf("page not rendered with the prefix: %v\n%s", err, page)
+	}
+	errOut.Reset()
+	if code := run(context.Background(), []string{"docs", "--out", dir, "--prefix", "tl", "--check", src}, &out, &errOut); code != 0 {
+		t.Fatalf("--check after writing: exit %d: %s", code, errOut.String())
+	}
+	if code := run(context.Background(), []string{"docs", "--out", dir, "--check", src}, &out, &errOut); code != 1 {
+		t.Fatal("--check with another prefix should report stale pages")
+	}
+}

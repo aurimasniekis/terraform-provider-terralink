@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/aurimasniekis/terraform-provider-terralink/examples/foo-link/foolink"
 	"github.com/aurimasniekis/terraform-provider-terralink/examples/platform-link/platformlink"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/docgen"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
@@ -118,5 +120,31 @@ func TestPublishedJSONSchemaCopy(t *testing.T) {
 	}
 	if !strings.Contains(string(b), `"$id"`) {
 		t.Fatal("missing $id")
+	}
+}
+
+// The reference pages on the docs site are generated from the example
+// definitions and must not drift from them.
+func TestGeneratedReferencePagesAreCurrent(t *testing.T) {
+	for _, l := range []string{"foo", "platform"} {
+		raw, err := os.ReadFile(filepath.Join(l+"-link", "schemas", l+".schema.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := schema.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages, err := docgen.Render(p, docgen.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, pg := range pages {
+			path := filepath.Join("..", "docs", "links", l, filepath.FromSlash(pg.Path))
+			cur, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(cur, pg.Content) {
+				t.Errorf("%s is out of date: run go run ./cmd/terralink docs --out docs/links/%s examples/%s-link/schemas/%s.schema.json", path, l, l, l)
+			}
+		}
 	}
 }

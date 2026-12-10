@@ -158,6 +158,15 @@ Users point `terralink.hcl` at your definitions in one of two ways:
 
 Publish the digest (`frozen.Digest()`) with each release so users can pin it.
 
+Generate reference pages for your users from the same document:
+
+```sh
+terralink docs --out docs/foo examples/foo.schema.json            # index.md, resources/*.md, data-sources/*.md
+terralink docs --out docs/foo --check examples/foo.schema.json    # in CI: fail if the pages are stale
+```
+
+The pages use the Registry's layout: required, optional and read-only attributes, constraints, defaults, nested schemas, import instructions and behaviour notes. They are generated from the docs metadata in your definition. Pass `--prefix` to document a project's prefix. The [Foo Link](../links/foo/) and [Platform Link](../links/platform/) reference pages on this site are produced this way. In Go, use the `sdk/docgen` package.
+
 ## 5. Test
 
 `sdk/linktest` runs your handlers through the same planning rules the provider uses, without Terraform:

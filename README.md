@@ -55,8 +55,11 @@ Read the [architecture overview](docs/architecture/index.md) and [decision recor
 |---|---|
 | `main.go`, `internal/` | The Terraform provider |
 | `sdk/` | Go SDK, a separate module that depends only on the standard library: schema model, canonical digest, protocol types, Link registration, HTTP gateway, test harness |
-| `examples/foo-link/` | Foo Link, the reference Link: gateway, static export, and runnable Terraform configurations |
-| `docs/` | Documentation site (VitePress) |
+| `sdk/adapters/` | fasthttp and Fiber adapters (separate modules) and tested mounts for popular routers |
+| `cmd/terralink/` | Tooling for Link authors: `validate`, `diff`, `conformance`, `docs` |
+| `examples/foo-link/`, `examples/platform-link/` | Reference Links: gateways, static exports, and runnable Terraform configurations |
+| `docs/` | Documentation site (VitePress), including generated reference pages for the example Links |
+| `scripts/` | Release smoke test and versioned docs build |
 
 ## Try it
 
@@ -79,7 +82,10 @@ See [Authoring a Link](docs/authoring/go-sdk.md) and the [protocol reference](do
 go test -race ./... && (cd sdk && go test -race ./...)          # unit tests
 TF_ACC=1 go test ./internal/provider/ ./internal/e2e/            # real Terraform; set TF_ACC_TERRAFORM_PATH to choose a binary
 (cd docs && pnpm install && pnpm dev)                            # docs site
+goreleaser release --snapshot --clean --skip=sign && scripts/release-smoke.sh   # release archives, installed and applied
 ```
+
+Install the author tooling with `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@latest`. Releasing is described in [docs/contributing/releasing.md](docs/contributing/releasing.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -1,0 +1,33 @@
+name: security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # weekly, for newly published advisories
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: govulncheck (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [".", "sdk", "sdk/adapters/fasthttp", "sdk/adapters/fiber", "sdk/adapters/examples"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The root go.mod pins the patched toolchain used for releases; every
+      # module is scanned with it.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        working-directory: ${{ matrix.module }}
+        env:
+          GOWORK: ${{ startsWith(matrix.module, 'sdk/adapters') && 'off' || '' }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...

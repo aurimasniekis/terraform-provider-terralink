@@ -15,7 +15,7 @@ _Last updated: 2026-12-10_
 | M4: SDK reach | ✅ Done locally. Covers `http.Handler`, `Dispatch`, the fasthttp and Fiber v3 adapter modules, and tested mounts for net/http, chi, gorilla/mux, gin and Echo v5 behind service-owned auth middleware. Also `linktest.Conformance`, observer hooks with a runnable example, and the Foo and Platform reference Links. The adapter modules depend on the SDK through a `replace` until it is tagged. |
 | M5: evolution | ✅ Done. Covers `terralink diff` (breaking-change detection), declarative migrations, tombstones, multi-contract gateways, `MoveState` across prefixes, write-only attributes (Terraform 1.11+) and resource identity with import by identity (Terraform 1.12+), plus authoring and upgrade guides. |
 | M6: security and operations | ✅ Done locally. Covers the [threat model](docs/architecture/threat-model.md) (each control is tied to a test), the SSRF guard for schema-fetch redirects, pin enforcement on cache hits, cache file hardening, end-to-end credential redaction at TRACE, and benchmarks. No independent security review has been done. |
-| M7: docs and release | 🟡 Partly done. The docs site builds. GoReleaser, signing, registry manifest, versioned docs and generated per-Link reference pages are not started. |
+| M7: docs and release | ✅ Done locally, not yet run on GitHub. Covers GoReleaser (mirroring the sibling providers), release and security workflows, a release smoke test (archive checksum, install through a filesystem mirror, apply, no-drift plan, destroy), `terralink docs` with generated Foo and Platform reference pages, an operations guide, a release guide, a changelog and versioned docs. **Not yet:** a GPG key, a Registry listing, or any release workflow run. External links are not checked. |
 | M8: RC and GA | ⬜ Not started |
 
 ## Verified behaviours
@@ -73,6 +73,10 @@ _Last updated: 2026-12-10_
 | The cache reader rejects FIFOs without blocking and rejects oversized or unknown-format files; the writer refuses symlinks | `internal/cache` tests |
 | Runtime and schema-fetch tokens never appear in Terralink's TRACE log lines, command output, state or the cache, including when authentication fails | e2e `TestCredentialsAreNeverLoggedOrStored` |
 | Oversized gateway responses are rejected | `internal/client` `TestOversizedResponseIsRejected` |
+| Release archives for 10 os/arch targets with `SHA256SUMS` and the Registry manifest. The darwin/arm64 archive installs like `terraform init` (checksums in the lock file) and applies, plans clean and destroys | `goreleaser release --snapshot` and `scripts/release-smoke.sh` (local run) |
+| No known vulnerabilities in reachable code in any module, using Go 1.27.4 | `govulncheck` (local run, DB of 2026-12-04). It found 11 issues, all fixed by dependency upgrades and the toolchain pin. |
+| Startup log lines (frozen Links and their digests) appear at `TF_LOG_PROVIDER=INFO` | `internal/plog` `TestRecordsParseLikeGoPlugin` and a manual Terraform run. They only appeared at DEBUG before the fix. |
+| Generated reference pages match the example definitions; escaping, prefix rewriting and identity rules | `examples` `TestGeneratedReferencePagesAreCurrent`, `sdk/docgen` tests, `cmd/terralink` `TestDocsCommand` |
 | Example walkthrough (apply, import, wrong token, destroy) | Manual run recorded in `examples/foo-link/README.md` |
 
 ### Compatibility actually run

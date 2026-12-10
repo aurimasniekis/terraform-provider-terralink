@@ -1,0 +1,78 @@
+# Release configuration for the Terraform Registry (https://developer.hashicorp.com/terraform/registry/providers/publishing).
+# Run by .github/workflows/release.yml on v* tags. Check it locally with:
+#   goreleaser check && goreleaser release --snapshot --clean --skip=sign
+# Only the provider is released here. The terralink CLI is installed with
+# `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@<tag>`,
+# and the SDK is tagged separately as sdk/vX.Y.Z (see docs/contributing/releasing.md).
+version: 2
+
+project_name: terraform-provider-terralink
+
+builds:
+  - main: .
+    env:
+      - CGO_ENABLED=0
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    flags:
+      - -trimpath
+    ldflags:
+      - "-s -w -X main.version={{ .Version }}"
+    goos:
+      - linux
+      - darwin
+      - windows
+      - freebsd
+    goarch:
+      - amd64
+      - arm64
+      - arm
+    goarm:
+      - "7"
+    ignore:
+      - goos: darwin
+        goarch: arm
+      - goos: windows
+        goarch: arm
+      - goos: freebsd
+        goarch: arm
+    binary: "{{ .ProjectName }}_v{{ .Version }}"
+
+archives:
+  - formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
+  algorithm: sha256
+  extra_files:
+    - glob: terraform-registry-manifest.json
+      name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
+
+signs:
+  - artifacts: checksum
+    args:
+      - "--batch"
+      - "--local-user"
+      - "{{ .Env.GPG_FINGERPRINT }}"
+      - "--output"
+      - "${signature}"
+      - "--detach-sign"
+      - "${artifact}"
+
+release:
+  extra_files:
+    - glob: terraform-registry-manifest.json
+      name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
+  # Review the generated release before publishing it; the Registry picks it up once it is public.
+  draft: true
+
+snapshot:
+  # Terraform's provider installer rejects the default "0.0.0-SNAPSHOT-<commit>"
+  # form, so local snapshots get an installable pre-release version.
+  version_template: "{{ incpatch .Version }}-dev"
+
+changelog:
+  # Release notes come from CHANGELOG.md.
+  disable: true
