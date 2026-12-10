@@ -13,13 +13,11 @@ and your users get real, typed Terraform resources through one shared provider.
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](LICENSE)
 ![Terraform 1.6+](https://img.shields.io/badge/terraform-1.6%2B-7c5cff)
 ![Go 1.26+](https://img.shields.io/badge/go-1.26%2B-00add8)
-![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
 
 [**Documentation**](https://aurimasniekis.github.io/terraform-provider-terralink/) ·
 [Quick start](https://aurimasniekis.github.io/terraform-provider-terralink/guide/getting-started) ·
 [Build a Link](https://aurimasniekis.github.io/terraform-provider-terralink/authoring/) ·
-[Protocol](https://aurimasniekis.github.io/terraform-provider-terralink/reference/protocol) ·
-[Status](https://aurimasniekis.github.io/terraform-provider-terralink/project/status)
+[Protocol](https://aurimasniekis.github.io/terraform-provider-terralink/reference/protocol)
 
 </div>
 
@@ -59,14 +57,9 @@ http.ListenAndServe(":8080", yourAuth(gateway.MustNew([]*link.Frozen{frozen})))
 
 ```hcl
 # terralink.hcl: which Links this project uses, and where their definitions come from
-terralink {
-  version = 1
-  prefix  = "tl"
-}
-
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:3235198a02eee238a4af8a80afa42df1e35c4bc2407fd70a7bb59df7da095231"
+  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
 }
 ```
 
@@ -131,7 +124,7 @@ Everything happens inside ordinary `terraform` commands. There is no extra CLI s
 - `terraform import`, `import` blocks, and import by resource identity (Terraform 1.12+)
 - Drift detection, sensitive values, and write-only values (Terraform 1.11+)
 - Several Links, or several servers of one Link, through ordinary provider aliases
-- A configurable type prefix (`tl_foo_widget`), with `moved` blocks to migrate between prefixes
+- Short type names such as `tl_foo_widget`, with a configurable prefix and `moved` blocks to switch prefixes
 
 **For service teams**
 - A [Go SDK](https://aurimasniekis.github.io/terraform-provider-terralink/authoring/go-sdk) that depends only on the standard library and has no opinion about authentication
@@ -151,49 +144,11 @@ Everything happens inside ordinary `terraform` commands. There is no extra CLI s
 | I want to… | Start here |
 |---|---|
 | Try it locally in five minutes | [Quick start](https://aurimasniekis.github.io/terraform-provider-terralink/guide/getting-started) |
+| Install the provider | [Installation](https://aurimasniekis.github.io/terraform-provider-terralink/guide/installation) |
 | Understand the model | [What is Terralink?](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/what-is-terralink) · [Core concepts](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/concepts) |
 | Decide whether it fits | [Why Terralink](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/why), including when it doesn't |
 | Build a Link for my service | [Building a Link](https://aurimasniekis.github.io/terraform-provider-terralink/authoring/) |
 | Run it in CI and production | [Running in production](https://aurimasniekis.github.io/terraform-provider-terralink/guide/operations) |
-
-## Status
-
-> [!WARNING]
-> **Terralink is pre-release and not production-ready yet.** No version has been published to the Terraform Registry, so [install a local build](https://aurimasniekis.github.io/terraform-provider-terralink/guide/installation) for now.
-
-What has been verified so far:
-
-- Every design guarantee has a named test.
-- Acceptance tests pass on Terraform 1.6 through 1.17.
-- A 20-minute soak test with injected faults ran clean.
-- `govulncheck` is clean.
-
-What is still open:
-
-- CI has not run on Linux and Windows yet.
-- No signed release exists yet.
-- No independent security review has been done.
-- No production Link exists yet.
-
-See the [project status](https://aurimasniekis.github.io/terraform-provider-terralink/project/status) and the detailed [readiness report](READINESS.md).
-
-## Repository
-
-| Path | Contents |
-|---|---|
-| `main.go`, `internal/` | The Terraform provider |
-| `sdk/` | The Go SDK (separate module, standard library only): schema model, canonical digest, protocol types, Link registration, HTTP gateway, test harness, conformance suite, docs generator |
-| `sdk/adapters/` | fasthttp and Fiber adapters (separate modules) and tested mounts for other routers |
-| `cmd/terralink/` | Author tooling: `validate`, `diff`, `conformance`, `docs` |
-| `examples/` | Foo Link (in Go and Python) and Platform Link, with runnable Terraform configurations |
-| `docs/` | The [documentation site](https://aurimasniekis.github.io/terraform-provider-terralink/) (VitePress) |
-
-```sh
-go test -race ./... && (cd sdk && go test -race ./...)                  # unit tests
-TF_ACC=1 go test ./internal/provider/ ./internal/e2e/                    # against real Terraform
-(cd docs && pnpm install && pnpm dev)                                    # documentation site
-go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@latest   # author tooling
-```
 
 ## Contributing
 
