@@ -1,0 +1,5 @@
+# Keep line endings identical on every platform: tests compare generated
+# files byte for byte, and Windows checkouts would otherwise convert to CRLF.
+* text=auto eol=lf
+*.png binary
+*.svg text eol=lf

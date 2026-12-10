@@ -51,7 +51,7 @@ func python3(t *testing.T) string {
 	if err != nil {
 		t.Skipf("python3 does not run: %v", err)
 	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	lines := strings.Split(strings.ReplaceAll(strings.TrimSpace(string(out)), "\r\n", "\n"), "\n")
 	if len(lines) != 2 || lines[0] == "" {
 		t.Skipf("cannot locate the python3 interpreter: %q", out)
 	}

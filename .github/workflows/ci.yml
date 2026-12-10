@@ -97,8 +97,11 @@ jobs:
       - name: acceptance and end-to-end tests
         env:
           TF_ACC: "1"
+        shell: bash
         run: |
           TF_ACC_TERRAFORM_PATH="$(command -v terraform)"
+          # Git Bash reports /c/... paths, which Go on Windows cannot run.
+          if command -v cygpath >/dev/null; then TF_ACC_TERRAFORM_PATH="$(cygpath -w "$TF_ACC_TERRAFORM_PATH")"; fi
           export TF_ACC_TERRAFORM_PATH
           go test -count=1 -race ./internal/provider/ ./internal/e2e/
 
