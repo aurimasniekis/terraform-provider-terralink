@@ -127,7 +127,7 @@ The module uses the root module's `terralink.hcl`, because the provider reads it
 
 A resource whose Link does not match its provider configuration fails with a clear error before any request is sent. An example is a `tl_platform_service` that uses `provider = tl.foo`:
 
-```text
+```tfplan
 Error: Resource uses a provider configuration for another Link
 
 tl_platform_service belongs to Platform Link (link "platform"), but its

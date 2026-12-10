@@ -16,7 +16,7 @@ link "foo" {
 
 On the first `terraform plan`, the provider fetches the definition, validates it, freezes it and records it in `.terralink.cache`. Because nothing pinned it, Terraform shows a warning with the digest it observed:
 
-```text
+```tfplan
 Warning: TerraLink: Link "foo" is not pinned
 
 Link "foo" is not pinned. Fetched version 1.0.0 with digest

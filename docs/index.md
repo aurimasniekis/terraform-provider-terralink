@@ -137,7 +137,7 @@ resource "tl_foo_widget" "api" {
 
 <p class="tl-label"><span class="tl-dot grey"></span> Changing <code>region</code> replaces the widget; <code>size</code> updates</p>
 
-```text
+```tfplan
   # tl_foo_widget.api must be replaced
 -/+ resource "tl_foo_widget" "api" {
       ~ created_at         = "2026-12-10T14:54:34Z" -> (known after apply)
@@ -160,7 +160,7 @@ Plan: 1 to add, 0 to change, 1 to destroy.
 
 <p class="tl-label"><span class="tl-dot grey"></span> Schema validators run at plan time</p>
 
-```text
+```tfplan
 Error: Invalid Attribute Value Match
 
   with tl_foo_widget.api,

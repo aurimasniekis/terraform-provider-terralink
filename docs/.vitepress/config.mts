@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vitepress'
+import { defineConfig, type MarkdownOptions } from 'vitepress'
 
 const repo = 'https://github.com/aurimasniekis/terraform-provider-terralink'
 const site = 'https://aurimasniekis.github.io/terraform-provider-terralink/'
@@ -33,6 +33,24 @@ const adrs = [
   ['0011-newer-terraform-features', 'Newer Terraform features'],
 ].map(([file, text]) => ({ text: `${file.slice(0, 4)}: ${text}`, link: `/architecture/adr/${file}` }))
 
+// Classifies one line of Terraform plan or diagnostic output. Order matters:
+// replace (`-/+` or `+/-`) is checked before add and destroy. Diagnostics may
+// be boxed (`│ Error: …`), so the header can start with box-drawing characters.
+function planLineKind(line: string): string | undefined {
+  if (/^[│\s]*Error:/.test(line)) return 'error'
+  if (/^[│\s]*Warning:/.test(line)) return 'warning'
+  if (/^\s*#/.test(line)) return 'comment'
+  if (/^\s*(-\/\+|\+\/-)/.test(line)) return 'replace'
+  if (/^\s*\+/.test(line)) return 'add'
+  if (/^\s*-/.test(line)) return 'destroy'
+  if (/^\s*~/.test(line)) return 'change'
+  if (/^\s*<=/.test(line)) return 'read'
+  return undefined
+}
+
+// Shiki grammar for `tfplan` fences: no tokens of its own.
+const tfplanLanguage: NonNullable<MarkdownOptions['languages']>[number] = { name: 'tfplan', scopeName: 'text.tfplan', patterns: [] }
+
 const description = 'Terraform support for your service, without writing a provider. Publish a schema, serve a small open HTTP protocol, and get typed Terraform resources through one shared provider.'
 
 export default defineConfig({
@@ -55,6 +73,21 @@ export default defineConfig({
   ],
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
+    // `tfplan` fences hold unedited Terraform plan output. They are an empty
+    // grammar for Shiki (one plain-text token per line); the transformer below only adds a class per line, so the text
+    // (and copying it) is untouched and custom.css does the colouring.
+    languages: [tfplanLanguage],
+    codeTransformers: [
+      {
+        name: 'terraform-plan-lines',
+        line(node) {
+          if (this.options.lang !== 'tfplan') return
+          const text = node.children.map((c) => (c.type === 'element' ? c.children.map((t) => (t.type === 'text' ? t.value : '')).join('') : '')).join('')
+          const kind = planLineKind(text)
+          if (kind) this.addClassToHast(node, 'tf-' + kind)
+        },
+      },
+    ],
   },
   themeConfig: {
     logo: '/logo.svg',
