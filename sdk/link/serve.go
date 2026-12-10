@@ -109,7 +109,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 		return nil, Errorf(protocol.CodeInternal, "%s handler for %q returned invalid state: %v", op, typeID, err)
 	}
 	if op == protocol.OpCreate || op == protocol.OpUpdate {
-		if err := checkConsistent(rt.def.Attributes, planned, raw); err != nil {
+		if err := checkConsistent(rt.def.Attributes, planned, raw, false); err != nil {
 			return nil, Errorf(protocol.CodeInternal, "%s handler for %q changed a planned value: %v", op, typeID, err)
 		}
 	}
@@ -144,7 +144,7 @@ func (f *Frozen) ServeDataSource(ctx context.Context, typeID string, req *protoc
 	if err != nil {
 		return nil, Errorf(protocol.CodeInternal, "data source handler for %q returned invalid state: %v", typeID, err)
 	}
-	if err := checkConsistent(dt.def.Attributes, config, raw); err != nil {
+	if err := checkConsistent(dt.def.Attributes, config, raw, true); err != nil {
 		return nil, Errorf(protocol.CodeInternal, "data source handler for %q changed a configured value: %v", typeID, err)
 	}
 	return &protocol.DataSourceResponse{State: raw}, nil
@@ -391,8 +391,10 @@ func checkElem(a *schema.Attribute, t *schema.TypeSpec, e any, p string) error {
 }
 
 // checkConsistent verifies that every known planned top-level value is
-// returned unchanged. Attributes containing unknown values are skipped.
-func checkConsistent(attrs map[string]*schema.Attribute, planned value.Object, stateRaw json.RawMessage) error {
+// returned unchanged. Attributes containing unknown values are skipped. For
+// data sources (config input), null computed attributes are outputs and are
+// skipped too.
+func checkConsistent(attrs map[string]*schema.Attribute, planned value.Object, stateRaw json.RawMessage, nullComputedIsOutput bool) error {
 	if planned.IsNull() {
 		return nil
 	}
@@ -411,7 +413,7 @@ func checkConsistent(attrs map[string]*schema.Attribute, planned value.Object, s
 			continue
 		}
 		pv, present := pm[name]
-		if !present {
+		if !present || (nullComputedIsOutput && pv == nil && attrs[name].Computed) {
 			continue
 		}
 		if !equalValues(attrs[name].Spec(), pv, sm[name]) {

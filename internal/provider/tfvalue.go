@@ -1,0 +1,339 @@
+package provider
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+)
+
+// numberPrecision matches Terraform's arbitrary-precision numbers.
+const numberPrecision = 512
+
+// toWire converts a Terraform object value into protocol JSON. Unknown
+// values are encoded as null and their locations returned as RFC 6901 JSON
+// Pointers. Attributes named in skip (top-level) are omitted.
+func toWire(v tftypes.Value, skip map[string]bool) (json.RawMessage, []string, error) {
+	if v.IsNull() {
+		return nil, nil, nil
+	}
+	var unknown []string
+	g, err := toGeneric(v, "", &unknown, skip)
+	if err != nil {
+		return nil, nil, err
+	}
+	raw, err := json.Marshal(g)
+	if err != nil {
+		return nil, nil, err
+	}
+	sort.Strings(unknown)
+	return raw, unknown, nil
+}
+
+func toGeneric(v tftypes.Value, ptr string, unknown *[]string, skip map[string]bool) (any, error) {
+	if !v.IsKnown() {
+		*unknown = append(*unknown, ptr)
+		return nil, nil
+	}
+	if v.IsNull() {
+		return nil, nil
+	}
+	t := v.Type()
+	switch {
+	case t.Is(tftypes.String):
+		var s string
+		if err := v.As(&s); err != nil {
+			return nil, err
+		}
+		return s, nil
+	case t.Is(tftypes.Bool):
+		var b bool
+		if err := v.As(&b); err != nil {
+			return nil, err
+		}
+		return b, nil
+	case t.Is(tftypes.Number):
+		f := new(big.Float)
+		if err := v.As(&f); err != nil {
+			return nil, err
+		}
+		return json.Number(formatNumber(f)), nil
+	case t.Is(tftypes.List{}), t.Is(tftypes.Set{}), t.Is(tftypes.Tuple{}):
+		var elems []tftypes.Value
+		if err := v.As(&elems); err != nil {
+			return nil, err
+		}
+		out := make([]any, len(elems))
+		for i, e := range elems {
+			g, err := toGeneric(e, ptr+"/"+strconv.Itoa(i), unknown, nil)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = g
+		}
+		return out, nil
+	case t.Is(tftypes.Map{}), t.Is(tftypes.Object{}):
+		var m map[string]tftypes.Value
+		if err := v.As(&m); err != nil {
+			return nil, err
+		}
+		out := make(map[string]any, len(m))
+		for k, e := range m {
+			if skip[k] {
+				continue
+			}
+			g, err := toGeneric(e, ptr+"/"+escapePointer(k), unknown, nil)
+			if err != nil {
+				return nil, err
+			}
+			out[k] = g
+		}
+		return out, nil
+	}
+	return nil, fmt.Errorf("unsupported Terraform type %s", t)
+}
+
+func formatNumber(f *big.Float) string {
+	if f.IsInt() {
+		return f.Text('f', 0)
+	}
+	return f.Text('g', -1)
+}
+
+func escapePointer(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "~", "~0"), "/", "~1")
+}
+
+// fromWire converts protocol JSON into a Terraform value of type t. Object
+// attributes missing from the JSON become null; unexpected attributes are
+// rejected (the frozen contract defines the complete shape).
+func fromWire(raw json.RawMessage, t tftypes.Type) (tftypes.Value, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var g any
+	if err := dec.Decode(&g); err != nil {
+		return tftypes.Value{}, fmt.Errorf("invalid JSON: %w", err)
+	}
+	return fromGeneric(g, t, "")
+}
+
+func fromGeneric(g any, t tftypes.Type, ptr string) (tftypes.Value, error) {
+	if g == nil {
+		return tftypes.NewValue(t, nil), nil
+	}
+	where := ptr
+	if where == "" {
+		where = "/"
+	}
+	switch {
+	case t.Is(tftypes.String):
+		s, ok := g.(string)
+		if !ok {
+			return tftypes.Value{}, fmt.Errorf("%s: expected string, got %s", where, kind(g))
+		}
+		return tftypes.NewValue(t, s), nil
+	case t.Is(tftypes.Bool):
+		b, ok := g.(bool)
+		if !ok {
+			return tftypes.Value{}, fmt.Errorf("%s: expected bool, got %s", where, kind(g))
+		}
+		return tftypes.NewValue(t, b), nil
+	case t.Is(tftypes.Number):
+		n, ok := g.(json.Number)
+		if !ok {
+			return tftypes.Value{}, fmt.Errorf("%s: expected number, got %s", where, kind(g))
+		}
+		f, _, err := big.ParseFloat(string(n), 10, numberPrecision, big.ToNearestEven)
+		if err != nil {
+			return tftypes.Value{}, fmt.Errorf("%s: invalid number %s", where, n)
+		}
+		return tftypes.NewValue(t, f), nil
+	case t.Is(tftypes.List{}) || t.Is(tftypes.Set{}):
+		arr, ok := g.([]any)
+		if !ok {
+			return tftypes.Value{}, fmt.Errorf("%s: expected array, got %s", where, kind(g))
+		}
+		var et tftypes.Type
+		if l, ok := t.(tftypes.List); ok {
+			et = l.ElementType
+		} else {
+			et = t.(tftypes.Set).ElementType
+		}
+		elems := make([]tftypes.Value, len(arr))
+		for i, e := range arr {
+			if e == nil {
+				return tftypes.Value{}, fmt.Errorf("%s/%d: collection elements must not be null", ptr, i)
+			}
+			v, err := fromGeneric(e, et, ptr+"/"+strconv.Itoa(i))
+			if err != nil {
+				return tftypes.Value{}, err
+			}
+			elems[i] = v
+		}
+		return tftypes.NewValue(t, elems), nil
+	case t.Is(tftypes.Map{}):
+		m, ok := g.(map[string]any)
+		if !ok {
+			return tftypes.Value{}, fmt.Errorf("%s: expected object, got %s", where, kind(g))
+		}
+		et := t.(tftypes.Map).ElementType
+		out := make(map[string]tftypes.Value, len(m))
+		for k, e := range m {
+			if e == nil {
+				return tftypes.Value{}, fmt.Errorf("%s/%s: map values must not be null", ptr, escapePointer(k))
+			}
+			v, err := fromGeneric(e, et, ptr+"/"+escapePointer(k))
+			if err != nil {
+				return tftypes.Value{}, err
+			}
+			out[k] = v
+		}
+		return tftypes.NewValue(t, out), nil
+	case t.Is(tftypes.Object{}):
+		m, ok := g.(map[string]any)
+		if !ok {
+			return tftypes.Value{}, fmt.Errorf("%s: expected object, got %s", where, kind(g))
+		}
+		ot := t.(tftypes.Object)
+		for k := range m {
+			if _, ok := ot.AttributeTypes[k]; !ok {
+				return tftypes.Value{}, fmt.Errorf("%s/%s: attribute is not part of the frozen contract", ptr, escapePointer(k))
+			}
+		}
+		out := make(map[string]tftypes.Value, len(ot.AttributeTypes))
+		for k, at := range ot.AttributeTypes {
+			v, err := fromGeneric(m[k], at, ptr+"/"+escapePointer(k))
+			if err != nil {
+				return tftypes.Value{}, err
+			}
+			out[k] = v
+		}
+		return tftypes.NewValue(t, out), nil
+	}
+	return tftypes.Value{}, fmt.Errorf("%s: unsupported Terraform type %s", where, t)
+}
+
+func kind(g any) string {
+	switch g.(type) {
+	case string:
+		return "string"
+	case bool:
+		return "bool"
+	case json.Number:
+		return "number"
+	case []any:
+		return "array"
+	case map[string]any:
+		return "object"
+	}
+	return fmt.Sprintf("%T", g)
+}
+
+// withAttr returns a copy of an object value with one top-level attribute
+// replaced.
+func withAttr(obj tftypes.Value, name string, v tftypes.Value) (tftypes.Value, error) {
+	var m map[string]tftypes.Value
+	if err := obj.As(&m); err != nil {
+		return tftypes.Value{}, err
+	}
+	cp := make(map[string]tftypes.Value, len(m))
+	for k, e := range m {
+		cp[k] = e
+	}
+	cp[name] = v
+	return tftypes.NewValue(obj.Type(), cp), nil
+}
+
+// getAttr returns a top-level attribute of a known, non-null object value.
+func getAttr(obj tftypes.Value, name string) (tftypes.Value, bool) {
+	if !obj.IsKnown() || obj.IsNull() {
+		return tftypes.Value{}, false
+	}
+	var m map[string]tftypes.Value
+	if err := obj.As(&m); err != nil {
+		return tftypes.Value{}, false
+	}
+	v, ok := m[name]
+	return v, ok
+}
+
+// checkConsistent verifies that every known value in planned is unchanged in
+// actual, mirroring Terraform's own "inconsistent result after apply" rule
+// so failures can be reported with the Link and attribute named.
+func checkConsistent(planned, actual tftypes.Value, path string) error {
+	if !planned.IsKnown() {
+		return nil
+	}
+	if planned.IsNull() {
+		if !actual.IsNull() {
+			return fmt.Errorf("%s: planned null, gateway returned a value", displayPath(path))
+		}
+		return nil
+	}
+	if actual.IsNull() || !actual.IsKnown() {
+		return fmt.Errorf("%s: planned a value, gateway returned null", displayPath(path))
+	}
+	t := planned.Type()
+	switch {
+	case t.Is(tftypes.List{}) || t.Is(tftypes.Tuple{}):
+		var pe, ae []tftypes.Value
+		_ = planned.As(&pe)
+		_ = actual.As(&ae)
+		if len(pe) != len(ae) {
+			return fmt.Errorf("%s: planned %d elements, gateway returned %d", displayPath(path), len(pe), len(ae))
+		}
+		for i := range pe {
+			if err := checkConsistent(pe[i], ae[i], path+"/"+strconv.Itoa(i)); err != nil {
+				return err
+			}
+		}
+		return nil
+	case t.Is(tftypes.Map{}) || t.Is(tftypes.Object{}):
+		var pm, am map[string]tftypes.Value
+		_ = planned.As(&pm)
+		_ = actual.As(&am)
+		if t.Is(tftypes.Map{}) && len(pm) != len(am) {
+			return fmt.Errorf("%s: planned %d map entries, gateway returned %d", displayPath(path), len(pm), len(am))
+		}
+		keys := make([]string, 0, len(pm))
+		for k := range pm {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			av, ok := am[k]
+			if !ok {
+				return fmt.Errorf("%s/%s: missing from gateway response", displayPath(path), k)
+			}
+			if err := checkConsistent(pm[k], av, path+"/"+escapePointer(k)); err != nil {
+				return err
+			}
+		}
+		return nil
+	case t.Is(tftypes.Set{}):
+		if !planned.IsFullyKnown() {
+			return nil
+		}
+		if !planned.Equal(actual) {
+			return fmt.Errorf("%s: planned set differs from the gateway response", displayPath(path))
+		}
+		return nil
+	}
+	if !planned.Equal(actual) {
+		// Values are deliberately not printed: they may be sensitive.
+		return fmt.Errorf("%s: the gateway returned a different value than planned", displayPath(path))
+	}
+	return nil
+}
+
+func displayPath(p string) string {
+	if p == "" {
+		return "value"
+	}
+	return "attribute " + strings.ReplaceAll(strings.TrimPrefix(p, "/"), "/", ".")
+}

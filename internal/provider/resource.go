@@ -1,0 +1,513 @@
+package provider
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	rschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
+
+	"github.com/aurimasniekis/terraform-provider-terralink/internal/client"
+	"github.com/aurimasniekis/terraform-provider-terralink/internal/snapshot"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
+)
+
+// privateKey stores the gateway's opaque private data in Terraform private state.
+const privateKey = "terralink_gateway"
+
+// resourceType is the immutable, prebuilt definition of one resource type.
+type resourceType struct {
+	link     *snapshot.Link
+	typeID   string
+	typeName string
+	def      *schema.Resource // owned copy; never mutated
+	fw       rschema.Schema
+	tfType   tftypes.Type
+	address  string
+}
+
+// linkResource is one framework resource instance (created per request).
+type linkResource struct {
+	rt   *resourceType
+	inst *instance
+}
+
+var (
+	_ resource.ResourceWithConfigure    = (*linkResource)(nil)
+	_ resource.ResourceWithModifyPlan   = (*linkResource)(nil)
+	_ resource.ResourceWithImportState  = (*linkResource)(nil)
+	_ resource.ResourceWithUpgradeState = (*linkResource)(nil)
+	_ resource.ResourceWithMoveState    = (*linkResource)(nil)
+)
+
+func (r *linkResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = r.rt.typeName
+}
+
+func (r *linkResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = r.rt.fw
+}
+
+func (r *linkResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	if req.ProviderData == nil {
+		return
+	}
+	inst, ok := req.ProviderData.(*instance)
+	if !ok {
+		resp.Diagnostics.AddError("Unexpected provider data", fmt.Sprintf("got %T", req.ProviderData))
+		return
+	}
+	if inst.linkID != r.rt.link.ID() {
+		resp.Diagnostics.AddError("Resource uses a provider configuration for another Link",
+			fmt.Sprintf("%s belongs to %s (link %q), but its provider configuration is set up for link %q. "+
+				"Add a provider block with link = %q and select it with the provider meta-argument, for example provider = %s.<alias>.",
+				r.rt.typeName, r.rt.link.Name(), r.rt.link.ID(), inst.linkID, r.rt.link.ID(), strings.SplitN(r.rt.typeName, "_", 2)[0]))
+		return
+	}
+	r.inst = inst
+}
+
+func (r *linkResource) ctx(ctx context.Context, op string) context.Context {
+	return tflog.SetField(tflog.SetField(tflog.SetField(ctx, "terralink_link", r.rt.link.ID()), "terralink_type", r.rt.typeName), "terralink_op", op)
+}
+
+func (r *linkResource) ready(diags *diag.Diagnostics) bool {
+	switch {
+	case r.inst == nil:
+		diags.AddError("Provider not configured", fmt.Sprintf("%s needs a configured terralink provider block for link %q.", r.rt.typeName, r.rt.link.ID()))
+	case r.inst.unknown:
+		diags.AddError("Provider configuration not known yet",
+			"The provider block for link "+r.rt.link.ID()+" depends on values that are only known after apply (endpoint, headers, ca_pem or timeout). Use values known at plan time.")
+	case r.inst.client == nil:
+		diags.AddError("Provider not configured", "The provider configuration for link "+r.rt.link.ID()+" failed; see the previous errors.")
+	default:
+		return true
+	}
+	return false
+}
+
+func (r *linkResource) opName(op string) string { return op + " " + r.rt.typeName }
+
+// ModifyPlan maintains the terralink_contract attribute and blocks writes
+// to removed types.
+func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return // destroy
+	}
+	if r.rt.def.Removed != nil {
+		resp.Diagnostics.AddError(fmt.Sprintf("%s was removed from %s", r.rt.typeName, r.rt.link.Name()),
+			r.rt.def.Removed.Message+"\n\nExisting instances can only be destroyed (remove the resource block) or forgotten with terraform state rm / a removed block.")
+		return
+	}
+	contract := r.rt.link.Digest()
+	if !req.State.Raw.IsNull() && sameExceptContract(req.Plan.Raw, req.State.Raw) {
+		if prior, ok := getAttr(req.State.Raw, ContractAttribute); ok && prior.IsKnown() && !prior.IsNull() {
+			var s string
+			_ = prior.As(&s)
+			contract = s
+		}
+	}
+	newPlan, err := withAttr(req.Plan.Raw, ContractAttribute, tftypes.NewValue(tftypes.String, contract))
+	if err != nil {
+		resp.Diagnostics.AddError("Internal error planning "+r.rt.typeName, err.Error())
+		return
+	}
+	resp.Plan.Raw = newPlan
+}
+
+// sameExceptContract reports whether plan equals state on every attribute
+// other than terralink_contract (no change will be applied).
+func sameExceptContract(plan, state tftypes.Value) bool {
+	var pm, sm map[string]tftypes.Value
+	if plan.As(&pm) != nil || state.As(&sm) != nil {
+		return false
+	}
+	for k, pv := range pm {
+		if k == ContractAttribute {
+			continue
+		}
+		if !pv.IsFullyKnown() || !pv.Equal(sm[k]) {
+			return false
+		}
+	}
+	return true
+}
+
+var skipContract = map[string]bool{ContractAttribute: true}
+
+func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	ctx = r.ctx(ctx, protocol.OpCreate)
+	if !r.ready(&resp.Diagnostics) {
+		return
+	}
+	cfg, _, err := toWire(req.Config.Raw, skipContract)
+	planned, unknown, err2 := toWire(req.Plan.Raw, skipContract)
+	if err = errors.Join(err, err2); err != nil {
+		resp.Diagnostics.AddError("Internal error encoding "+r.rt.typeName, err.Error())
+		return
+	}
+	pr := &protocol.ResourceRequest{Config: cfg, Planned: planned, UnknownPaths: unknown}
+	idempotent := r.rt.def.Lifecycle.IdempotentCreate
+	if idempotent {
+		pr.IdempotencyKey = client.NewID()
+	}
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpCreate), r.rt.typeID, protocol.OpCreate, pr, idempotent)
+	if err != nil {
+		var ce *client.Error
+		if errors.As(err, &ce) && ce.Ambiguous {
+			resp.Diagnostics.AddError("Create outcome unknown for "+r.rt.typeName,
+				fmt.Sprintf("%v\n\nThe request may have reached %s and created the object even though no response arrived. "+
+					"Before retrying, check whether it exists; if it does, import it (terraform import or an import block) instead of applying again, to avoid a duplicate.", err, r.rt.link.Name()))
+			return
+		}
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to create "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	contract, _ := getAttr(req.Plan.Raw, ContractAttribute)
+	state, ok := r.decodeState(out.State, contract, req.Plan.Raw, &resp.Diagnostics, "create")
+	if !ok {
+		return
+	}
+	resp.State.Raw = state
+	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
+}
+
+func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	ctx = r.ctx(ctx, protocol.OpRead)
+	if !r.ready(&resp.Diagnostics) {
+		return
+	}
+	prior, _, err := toWire(req.State.Raw, skipContract)
+	if err != nil {
+		resp.Diagnostics.AddError("Internal error encoding "+r.rt.typeName, err.Error())
+		return
+	}
+	priv, _ := req.Private.GetKey(ctx, privateKey)
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpRead), r.rt.typeID, protocol.OpRead, &protocol.ResourceRequest{Prior: prior, Private: priv}, false)
+	if client.IsCode(err, protocol.CodeNotFound) {
+		tflog.Info(ctx, "Terralink: remote object no longer exists; removing it from state")
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	if err != nil {
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to read "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	contract, _ := getAttr(req.State.Raw, ContractAttribute)
+	state, ok := r.decodeState(out.State, contract, tftypes.Value{}, &resp.Diagnostics, "read")
+	if !ok {
+		return
+	}
+	resp.State.Raw = state
+	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
+}
+
+func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	ctx = r.ctx(ctx, protocol.OpUpdate)
+	if !r.ready(&resp.Diagnostics) {
+		return
+	}
+	cfg, _, err1 := toWire(req.Config.Raw, skipContract)
+	planned, unknown, err2 := toWire(req.Plan.Raw, skipContract)
+	prior, _, err3 := toWire(req.State.Raw, skipContract)
+	if err := errors.Join(err1, err2, err3); err != nil {
+		resp.Diagnostics.AddError("Internal error encoding "+r.rt.typeName, err.Error())
+		return
+	}
+	priv, _ := req.Private.GetKey(ctx, privateKey)
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpUpdate), r.rt.typeID, protocol.OpUpdate,
+		&protocol.ResourceRequest{Config: cfg, Planned: planned, Prior: prior, UnknownPaths: unknown, Private: priv}, false)
+	if err != nil {
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	contract, _ := getAttr(req.Plan.Raw, ContractAttribute)
+	state, ok := r.decodeState(out.State, contract, req.Plan.Raw, &resp.Diagnostics, "update")
+	if !ok {
+		return
+	}
+	resp.State.Raw = state
+	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
+}
+
+func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	ctx = r.ctx(ctx, protocol.OpDelete)
+	if !r.ready(&resp.Diagnostics) {
+		return
+	}
+	prior, _, err := toWire(req.State.Raw, skipContract)
+	if err != nil {
+		resp.Diagnostics.AddError("Internal error encoding "+r.rt.typeName, err.Error())
+		return
+	}
+	priv, _ := req.Private.GetKey(ctx, privateKey)
+	_, err = r.inst.client.Resource(ctx, r.opName(protocol.OpDelete), r.rt.typeID, protocol.OpDelete, &protocol.ResourceRequest{Prior: prior, Private: priv}, false)
+	if err != nil && !client.IsCode(err, protocol.CodeNotFound) {
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link)
+	}
+}
+
+func (r *linkResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	ctx = r.ctx(ctx, protocol.OpImport)
+	if !r.rt.def.Lifecycle.Import {
+		resp.Diagnostics.AddError("Import not supported", fmt.Sprintf("%s does not support import.", r.rt.typeName))
+		return
+	}
+	if !r.ready(&resp.Diagnostics) {
+		return
+	}
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpImport), r.rt.typeID, protocol.OpImport, &protocol.ResourceRequest{ImportID: req.ID}, false)
+	if err != nil {
+		hint := ""
+		if r.rt.def.Identity.ImportIDDescription != "" {
+			hint = "\n\nExpected import ID: " + r.rt.def.Identity.ImportIDDescription
+		}
+		var ce *client.Error
+		if errors.As(err, &ce) && ce.Code == protocol.CodeNotFound {
+			resp.Diagnostics.AddError("Cannot import "+r.rt.typeName, fmt.Sprintf("%s reports that no object has the ID %q.%s", r.rt.link.Name(), req.ID, hint))
+			return
+		}
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to import "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	state, ok := r.decodeState(out.State, tftypes.NewValue(tftypes.String, r.rt.link.Digest()), tftypes.Value{}, &resp.Diagnostics, "import")
+	if !ok {
+		return
+	}
+	resp.State.Raw = state
+	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
+}
+
+// decodeState converts a gateway state into the resource's Terraform value,
+// adds the contract attribute and, for writes, checks plan consistency.
+func (r *linkResource) decodeState(raw json.RawMessage, contract tftypes.Value, planned tftypes.Value, diags *diag.Diagnostics, op string) (tftypes.Value, bool) {
+	if len(raw) == 0 {
+		diags.AddError(fmt.Sprintf("%s returned no state", r.rt.link.Name()), fmt.Sprintf("The gateway answered the %s of %s without a state.", op, r.rt.typeName))
+		return tftypes.Value{}, false
+	}
+	if bytes.Contains(raw, []byte(`"`+ContractAttribute+`"`)) {
+		var probe map[string]json.RawMessage
+		if json.Unmarshal(raw, &probe) == nil {
+			if _, ok := probe[ContractAttribute]; ok {
+				diags.AddError(fmt.Sprintf("%s returned a reserved attribute", r.rt.link.Name()),
+					fmt.Sprintf("The %s response for %s sets %q, which only Terralink manages.", op, r.rt.typeName, ContractAttribute))
+				return tftypes.Value{}, false
+			}
+		}
+	}
+	v, err := fromWire(raw, r.rt.tfType)
+	if err != nil {
+		diags.AddError(fmt.Sprintf("%s returned state that does not match its contract", r.rt.link.Name()),
+			fmt.Sprintf("The %s response for %s does not conform to %s version %s (%s): %v\n\nThis is a bug in the Link gateway; the provider never changes its schema to fit a response.",
+				op, r.rt.typeName, r.rt.link.Name(), r.rt.link.Version(), r.rt.link.Digest(), err))
+		return tftypes.Value{}, false
+	}
+	if !contract.IsKnown() || contract.IsNull() {
+		contract = tftypes.NewValue(tftypes.String, r.rt.link.Digest())
+	}
+	v, err = withAttr(v, ContractAttribute, contract)
+	if err != nil {
+		diags.AddError("Internal error decoding "+r.rt.typeName, err.Error())
+		return tftypes.Value{}, false
+	}
+	if planned.Type() != nil {
+		if err := checkConsistent(planned, v, ""); err != nil {
+			diags.AddError(fmt.Sprintf("%s changed a planned value", r.rt.link.Name()),
+				fmt.Sprintf("After %s of %s, %v. Links must store configured values exactly as given (reject invalid input instead of normalizing it). This is a bug in the Link gateway.", op, r.rt.typeName, err))
+			return tftypes.Value{}, false
+		}
+	}
+	return v, true
+}
+
+type privateSetter interface {
+	SetKey(ctx context.Context, key string, value []byte) diag.Diagnostics
+}
+
+func setPrivate(ctx context.Context, p privateSetter, data json.RawMessage, diags *diag.Diagnostics) {
+	if len(data) == 0 || p == nil {
+		return
+	}
+	diags.Append(p.SetKey(ctx, privateKey, data)...)
+}
+
+// UpgradeState applies the Link's declarative migrations.
+func (r *linkResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	out := map[int64]resource.StateUpgrader{}
+	for v := int64(0); v < r.rt.def.SchemaVersion; v++ {
+		from := v
+		out[from] = resource.StateUpgrader{StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+			if req.RawState == nil || len(req.RawState.JSON) == 0 {
+				resp.Diagnostics.AddError("Cannot upgrade "+r.rt.typeName, "The stored state has no JSON representation.")
+				return
+			}
+			m, err := decodeObject(req.RawState.JSON)
+			if err != nil {
+				resp.Diagnostics.AddError("Cannot upgrade "+r.rt.typeName, err.Error())
+				return
+			}
+			if err := applyMigrations(r.rt.def, from, m); err != nil {
+				resp.Diagnostics.AddError("Cannot upgrade "+r.rt.typeName, err.Error())
+				return
+			}
+			raw, _ := json.Marshal(m)
+			v, err := fromWire(raw, r.rt.tfType)
+			if err != nil {
+				resp.Diagnostics.AddError("Cannot upgrade "+r.rt.typeName,
+					fmt.Sprintf("After applying %s's migrations from schema version %d to %d, the state does not match the current contract: %v. The Link must declare a migration (rename, drop, set_default) for this change.",
+						r.rt.link.Name(), from, r.rt.def.SchemaVersion, err))
+				return
+			}
+			resp.State.Raw = v
+		}}
+	}
+	return out
+}
+
+func decodeObject(raw []byte) (map[string]any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var m map[string]any
+	if err := dec.Decode(&m); err != nil || m == nil {
+		return nil, fmt.Errorf("stored state is not a JSON object: %v", err)
+	}
+	return m, nil
+}
+
+// applyMigrations transforms raw state from version "from" to the current
+// schema version using the declared operations.
+func applyMigrations(def *schema.Resource, from int64, m map[string]any) error {
+	byFrom := map[int64]schema.Migration{}
+	for _, mig := range def.Migrations {
+		byFrom[mig.From] = mig
+	}
+	for v := from; v < def.SchemaVersion; v++ {
+		mig, ok := byFrom[v]
+		if !ok {
+			continue
+		}
+		for _, op := range mig.Ops {
+			switch {
+			case op.Rename != nil:
+				if val, ok := m[op.Rename.From]; ok {
+					m[op.Rename.To] = val
+					delete(m, op.Rename.From)
+				}
+			case op.Drop != nil:
+				delete(m, op.Drop.Attribute)
+			case op.SetDefault != nil:
+				if cur, ok := m[op.SetDefault.Attribute]; !ok || cur == nil {
+					a := def.Attributes[op.SetDefault.Attribute]
+					if a == nil {
+						return fmt.Errorf("migration from version %d sets unknown attribute %q", v, op.SetDefault.Attribute)
+					}
+					m[op.SetDefault.Attribute] = normalizeDefault(a.Spec(), op.SetDefault.Value)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+var typeNamePattern = regexp.MustCompile(`^[a-z][a-z0-9]*_([a-z][a-z0-9]*)_(.+)$`)
+
+// MoveState accepts "moved" blocks from the same Link type under another
+// prefix (for example after changing prefix in terralink.hcl).
+func (r *linkResource) MoveState(context.Context) []resource.StateMover {
+	return []resource.StateMover{{StateMover: func(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
+		mm := typeNamePattern.FindStringSubmatch(req.SourceTypeName)
+		if mm == nil || mm[1] != r.rt.link.ID() || mm[2] != r.rt.typeID || req.SourceProviderAddress != r.rt.address {
+			return // not ours: let Terraform report an unsupported move
+		}
+		if req.SourceSchemaVersion != r.rt.def.SchemaVersion {
+			resp.Diagnostics.AddError("Cannot move "+req.SourceTypeName,
+				fmt.Sprintf("The source state has schema version %d but %s uses %d. Apply once to upgrade the source before moving it.", req.SourceSchemaVersion, r.rt.typeName, r.rt.def.SchemaVersion))
+			return
+		}
+		if req.SourceRawState == nil {
+			resp.Diagnostics.AddError("Cannot move "+req.SourceTypeName, "The source state is empty.")
+			return
+		}
+		v, err := fromWire(req.SourceRawState.JSON, r.rt.tfType)
+		if err != nil {
+			resp.Diagnostics.AddError("Cannot move "+req.SourceTypeName, err.Error())
+			return
+		}
+		resp.TargetState.Raw = v
+		if req.SourcePrivate != nil {
+			resp.TargetPrivate = req.SourcePrivate
+		}
+	}}}
+}
+
+// addClientError reports a protocol failure, attaching gateway diagnostics
+// to attributes when they carry a path.
+func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err error, l *snapshot.Link) {
+	var ce *client.Error
+	if !errors.As(err, &ce) {
+		diags.AddError(summary, err.Error())
+		return
+	}
+	ref := ""
+	if ce.RequestID != "" {
+		ref = "\n\nRequest ID: " + ce.RequestID
+	}
+	ctxInfo := fmt.Sprintf("\nLink: %s %s (%s)", l.Name(), l.Version(), l.Digest())
+	if ce.Code == protocol.CodeIncompatibleContract {
+		detail := "The gateway does not serve the Link contract this project is pinned to."
+		if len(ce.Diagnostics) > 0 {
+			detail = ce.Diagnostics[0].Summary
+			if ce.Diagnostics[0].Detail != "" {
+				detail += "\n" + ce.Diagnostics[0].Detail
+			}
+		}
+		diags.AddError(summary+": incompatible Link contract", detail+"\n\nTerralink never adopts a different schema at runtime. Either ask the Link owner to keep serving the pinned contract, or adopt the new definitions explicitly (update the digest pin in terralink.hcl or refresh .terralink.cache with TERRALINK_REFRESH) and re-run terraform."+ctxInfo+ref)
+		return
+	}
+	if len(ce.Diagnostics) == 0 {
+		diags.AddError(summary, err.Error()+ctxInfo+ref)
+		return
+	}
+	for _, d := range ce.Diagnostics {
+		detail := d.Detail
+		if d.Code != "" {
+			detail = strings.TrimSpace(detail + "\n\nError code: " + d.Code)
+		}
+		detail += ctxInfo + ref
+		p, hasPath := pointerToPath(base, d.Path)
+		s := summary + ": " + d.Summary
+		switch {
+		case d.Severity == protocol.SeverityWarning && hasPath:
+			diags.AddAttributeWarning(p, s, detail)
+		case d.Severity == protocol.SeverityWarning:
+			diags.AddWarning(s, detail)
+		case hasPath:
+			diags.AddAttributeError(p, s, detail)
+		default:
+			diags.AddError(s, detail)
+		}
+	}
+}
+
+// pointerToPath converts a top-level JSON Pointer to a framework path.
+func pointerToPath(base path.Path, ptr string) (path.Path, bool) {
+	if ptr == "" || ptr == "/" {
+		return base, false
+	}
+	parts := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
+	name := strings.ReplaceAll(strings.ReplaceAll(parts[0], "~1", "/"), "~0", "~")
+	if name == "" {
+		return base, false
+	}
+	return path.Root(name), true
+}

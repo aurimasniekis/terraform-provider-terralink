@@ -1,0 +1,151 @@
+{
+  "data_sources": {
+    "widget": {
+      "attributes": {
+        "created_at": {
+          "computed": true,
+          "description": "Creation time (RFC 3339).",
+          "type": "string"
+        },
+        "id": {
+          "description": "Widget ID.",
+          "required": true,
+          "type": "string"
+        },
+        "name": {
+          "computed": true,
+          "description": "Display name.",
+          "type": "string"
+        },
+        "region": {
+          "computed": true,
+          "description": "Region.",
+          "type": "string"
+        },
+        "size": {
+          "computed": true,
+          "description": "Capacity units.",
+          "type": "int64"
+        },
+        "tags": {
+          "computed": true,
+          "description": "Labels.",
+          "element": {
+            "type": "string"
+          },
+          "type": "map"
+        }
+      },
+      "docs": {
+        "category": "Widgets",
+        "summary": "Looks up a Foo widget by ID."
+      }
+    }
+  },
+  "format": "terralink.schema/v1",
+  "link": {
+    "auth_notes_md": "Send `Authorization: Bearer <token>` in the provider block `headers`. The reference gateway reads the expected token from `FOO_API_TOKEN`.",
+    "id": "foo",
+    "name": "Foo Link",
+    "summary": "Manages widgets in the Foo service.",
+    "version": "1.0.0"
+  },
+  "protocol": {
+    "versions": [
+      "1"
+    ]
+  },
+  "resources": {
+    "widget": {
+      "attributes": {
+        "created_at": {
+          "computed": true,
+          "description": "Creation time (RFC 3339).",
+          "stable": true,
+          "type": "string"
+        },
+        "id": {
+          "computed": true,
+          "description": "Widget ID assigned by Foo.",
+          "stable": true,
+          "type": "string"
+        },
+        "name": {
+          "description": "Display name, unique per region.",
+          "required": true,
+          "type": "string",
+          "validators": {
+            "max_length": 64,
+            "min_length": 1,
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          }
+        },
+        "region": {
+          "description": "Region the widget lives in. Changing it replaces the widget.",
+          "replace_on_change": true,
+          "required": true,
+          "type": "string",
+          "validators": {
+            "one_of": [
+              "eu-west",
+              "us-east"
+            ]
+          }
+        },
+        "size": {
+          "computed": true,
+          "default": 1,
+          "description": "Capacity units.",
+          "optional": true,
+          "type": "int64",
+          "validators": {
+            "max": 100,
+            "min": 1
+          }
+        },
+        "tags": {
+          "description": "Free-form labels.",
+          "element": {
+            "type": "string"
+          },
+          "optional": true,
+          "type": "map"
+        },
+        "token": {
+          "computed": true,
+          "description": "Access token generated for the widget.",
+          "sensitive": true,
+          "stable": true,
+          "type": "string"
+        }
+      },
+      "docs": {
+        "category": "Widgets",
+        "description_md": "Manages a **widget** in the Foo service. Changing `region` replaces the widget.",
+        "examples": [
+          {
+            "hcl": "resource \"terralink_foo_widget\" \"example\" {\n  name   = \"example\"\n  region = \"eu-west\"\n  tags = {\n    team = \"platform\"\n  }\n}\n",
+            "title": "Basic widget"
+          }
+        ],
+        "notes": [
+          {
+            "kind": "warning",
+            "md": "`token` is sensitive but, like every Terraform attribute, it is stored in state. Protect your state backend."
+          }
+        ],
+        "summary": "A Foo widget."
+      },
+      "identity": {
+        "attributes": [
+          "id"
+        ],
+        "import_id_description": "the widget ID, for example wdg-0123456789ab"
+      },
+      "lifecycle": {
+        "import": true,
+        "update": true
+      }
+    }
+  }
+}
