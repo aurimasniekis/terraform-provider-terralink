@@ -36,7 +36,7 @@ Terraform (verified with 1.17) writes `provider = terralink` into the generated 
 
 If the object does not exist, the error says so and repeats the expected format:
 
-```text
+```tfplan
 Error: Cannot import tl_foo_widget
 
 Foo Link reports that no object has the ID "wdg-missing".
