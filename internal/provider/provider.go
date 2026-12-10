@@ -267,6 +267,10 @@ func (p *Provider) Configure(ctx context.Context, req provider.ConfigureRequest,
 func (p *Provider) Resources(context.Context) []func() resource.Resource {
 	out := make([]func() resource.Resource, 0, len(p.resources))
 	for _, rt := range p.resources {
+		if rt.hasIdentity {
+			out = append(out, func() resource.Resource { return identityResource{&linkResource{rt: rt}} })
+			continue
+		}
 		out = append(out, func() resource.Resource { return &linkResource{rt: rt} })
 	}
 	return out
@@ -295,10 +299,12 @@ func buildTypes(snap *snapshot.Snapshot, address string) ([]*resourceType, []*da
 			if err != nil {
 				return nil, nil, fmt.Errorf("link %q resource %q: %w", id, typeID, err)
 			}
-			res = append(res, &resourceType{
+			rt := &resourceType{
 				link: l, typeID: typeID, typeName: snap.TypeName(id, typeID), def: def, fw: fw,
 				tfType: fw.Type().TerraformType(context.Background()), address: address,
-			})
+			}
+			rt.identitySchema, rt.identityType, rt.hasIdentity = buildIdentity(def)
+			res = append(res, rt)
 		}
 		for _, typeID := range l.DataSourceTypes() {
 			def := doc.DataSources[typeID]

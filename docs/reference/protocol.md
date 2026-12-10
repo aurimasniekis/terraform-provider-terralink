@@ -86,7 +86,7 @@ Request envelope:
 | Op | Fields sent | Gateway returns |
 |---|---|---|
 | `create` | `config`, `planned`, `unknown_paths`, `idempotency_key` (optional) | full `state` |
-| `read` | `prior`, `private` | full `state`, or `not_found` if the object is gone |
+| `read` | `prior`, `private` | full `state`, or `not_found` if the object is gone. After an import by identity, `prior` holds only the identity attributes, and `private` is empty. |
 | `update` | `config`, `planned`, `unknown_paths`, `prior`, `private` | full `state` |
 | `delete` | `prior`, `private` | empty body. `not_found` is treated as success. |
 | `import` | `import_id` | full `state` |
@@ -99,6 +99,7 @@ Rules for the returned state:
 
 - `state` contains every attribute of the type. Missing attributes are treated as null.
 - Every **known** value in `planned` must be returned unchanged. Only values listed in `unknown_paths` may be filled in. A changed value is a gateway bug and is reported to the user as such.
+- Write-only attributes appear only in `config`. They are null in `planned` and `prior`, and are always null in returned state.
 - `private` is opaque JSON that the provider stores and sends back with later operations on the same object. Use it for ETags and similar data.
 
 ### Asynchronous operations

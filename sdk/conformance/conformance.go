@@ -584,6 +584,25 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		r.skip(prefix+"update", "no update fixture or type does not support update")
 	}
 
+	// Import by identity (Terraform 1.12+) reads with a prior state that
+	// holds only the identity attributes.
+	idOnly := map[string]any{}
+	for name := range def.Attributes {
+		idOnly[name] = nil
+	}
+	for _, name := range def.Identity.Attributes {
+		idOnly[name] = r.created[typeID][name]
+	}
+	idRaw, _ := json.Marshal(idOnly)
+	byID, _, err := r.resourceCall(ctx, typeID, protocol.OpRead, protocol.ResourceRequest{Prior: idRaw})
+	if err == nil {
+		_, err = link.CheckResourceState(def, byID.State)
+	}
+	if err == nil {
+		err = sameStable(def, state, byID.State)
+	}
+	r.check(prefix+"read locates the instance from its identity attributes alone", err)
+
 	if def.Lifecycle.Import && len(def.Identity.Attributes) > 0 {
 		id := fmt.Sprint(r.created[typeID][def.Identity.Attributes[0]])
 		imp, _, err := r.resourceCall(ctx, typeID, protocol.OpImport, protocol.ResourceRequest{ImportID: id})

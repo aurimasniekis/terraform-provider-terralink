@@ -236,7 +236,7 @@
         "computed": { "type": "boolean" },
         "stable": { "type": "boolean" },
         "sensitive": { "type": "boolean" },
-        "write_only": { "type": "boolean", "description": "Reserved; rejected until supported." },
+        "write_only": { "type": "boolean", "description": "Configuration-only value (Terraform 1.11+): sent to the gateway on create and update, never stored in plan or state." },
         "replace_on_change": { "type": "boolean" },
         "default": { "description": "Static default. Numbers of type number are strings." },
         "validators": { "$ref": "#/$defs/Validators" },

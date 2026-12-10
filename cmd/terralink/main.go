@@ -27,6 +27,7 @@ const usage = `terralink: tooling for Terralink Link authors
 
 Usage:
   terralink validate <definition.json>...
+  terralink diff [--fail-on breaking|warning|never] [--json] <old.json> <new.json>
   terralink conformance --endpoint URL (--schema FILE | --link ID) [flags]
   terralink version
 
@@ -47,6 +48,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "validate":
 		return validate(args[1:], stdout, stderr)
+	case "diff":
+		return diff(args[1:], stdout, stderr)
 	case "conformance":
 		return runConformance(ctx, args[1:], stdout, stderr)
 	case "version":
@@ -89,6 +92,65 @@ func validate(args []string, stdout, stderr io.Writer) int {
 		code = 1
 	}
 	return code
+}
+
+func diff(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("diff", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	failOn := fs.String("fail-on", "breaking", "exit with status 1 on changes of this level or worse: breaking, warning or never")
+	asJSON := fs.Bool("json", false, "print changes as JSON")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: terralink diff [flags] <old.json> <new.json>\n\nReports what changes for users moving from the old Link definition to the new one.\n\nFlags:")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 2 || (*failOn != "breaking" && *failOn != "warning" && *failOn != "never") {
+		fs.Usage()
+		return 2
+	}
+	var docs [2]*schema.Parsed
+	for i, path := range fs.Args() {
+		data, err := os.ReadFile(path)
+		if err == nil {
+			docs[i], err = schema.Parse(data)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", path, err)
+			return 1
+		}
+	}
+	changes := schema.Diff(docs[0].Document, docs[1].Document)
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if changes == nil {
+			changes = []schema.Change{}
+		}
+		_ = enc.Encode(changes)
+	} else {
+		fmt.Fprintf(stdout, "%s %s (%s) → %s (%s)\n\n", docs[1].Document.Link.ID, docs[0].Document.Link.Version, short(docs[0].Digest), docs[1].Document.Link.Version, short(docs[1].Digest))
+		if len(changes) == 0 {
+			fmt.Fprintln(stdout, "No changes.")
+		}
+		for _, c := range changes {
+			fmt.Fprintln(stdout, c.String())
+		}
+	}
+	for _, c := range changes {
+		if c.Level == schema.Breaking && *failOn != "never" || c.Level == schema.Warning && *failOn == "warning" {
+			return 1
+		}
+	}
+	return 0
+}
+
+func short(digest string) string {
+	if len(digest) > 19 {
+		return digest[:19] + "…"
+	}
+	return digest
 }
 
 type headerFlags map[string]string

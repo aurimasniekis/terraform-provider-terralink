@@ -51,3 +51,32 @@ func TestConformanceCommand(t *testing.T) {
 		t.Fatalf("unexpected report:\n%s", out.String())
 	}
 }
+
+func TestDiffCommand(t *testing.T) {
+	dir := t.TempDir()
+	old, _ := os.ReadFile("../../examples/foo-link/schemas/foo.schema.json")
+	newDoc := strings.Replace(string(old), `"version": "1.0.0"`, `"version": "1.1.0"`, 1)
+	newDoc = strings.Replace(newDoc, `"replace_on_change": true`, `"replace_on_change": false`, 1)
+	breaking := strings.Replace(string(old), `"import": true`, `"import": false`, 1)
+	write := func(name, s string) string {
+		p := filepath.Join(dir, name)
+		_ = os.WriteFile(p, []byte(s), 0o600)
+		return p
+	}
+	o, n, b := write("old.json", string(old)), write("new.json", newDoc), write("breaking.json", breaking)
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"diff", o, n}, &out, &errOut); code != 0 {
+		t.Fatalf("compatible change: exit %d\n%s%s", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "1.0.0") || !strings.Contains(out.String(), "INFO") {
+		t.Fatalf("unexpected output:\n%s", out.String())
+	}
+	out.Reset()
+	if code := run(context.Background(), []string{"diff", o, b}, &out, &errOut); code != 1 || !strings.Contains(out.String(), "BREAKING") {
+		t.Fatalf("breaking change: exit %d\n%s", code, out.String())
+	}
+	out.Reset()
+	if code := run(context.Background(), []string{"diff", "--fail-on", "never", "--json", o, b}, &out, &errOut); code != 0 || !strings.Contains(out.String(), `"level": "breaking"`) {
+		t.Fatalf("--fail-on never --json: exit %d\n%s", code, out.String())
+	}
+}

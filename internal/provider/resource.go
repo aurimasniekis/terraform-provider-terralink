@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	rschema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -34,6 +35,10 @@ type resourceType struct {
 	fw       rschema.Schema
 	tfType   tftypes.Type
 	address  string
+
+	hasIdentity    bool
+	identitySchema identityschema.Schema
+	identityType   tftypes.Object
 }
 
 // linkResource is one framework resource instance (created per request).
@@ -188,6 +193,7 @@ func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, r
 			var d diag.Diagnostics
 			if state, ok := r.decodeState(pending.State, contract, tftypes.Value{}, &d, "create"); ok {
 				resp.State.Raw = state
+				r.setIdentity(resp.Identity, state)
 				setPrivate(ctx, resp.Private, pending.Private, &resp.Diagnostics)
 				setMeta(ctx, resp.Private, meta{PendingOp: protocol.OpCreate, PendingID: pending.Operation.ID}, &resp.Diagnostics)
 				saved = true
@@ -205,6 +211,7 @@ func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 	resp.State.Raw = state
+	r.setIdentity(resp.Identity, state)
 	setPrivate(ctx, resp.Private, final.Private, &resp.Diagnostics)
 	setMeta(ctx, resp.Private, written(), &resp.Diagnostics)
 }
@@ -222,6 +229,10 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	priv, _ := req.Private.GetKey(ctx, privateKey)
 	m := getMeta(ctx, req.Private)
 	contract, _ := getAttr(req.State.Raw, ContractAttribute)
+	// Identity is immutable, so the prior state determines it. Setting it
+	// up front covers every path that keeps or removes the resource,
+	// including state written before identity existed (or Terraform < 1.12).
+	r.setIdentity(resp.Identity, req.State.Raw)
 	base := protocol.ResourceRequest{Prior: prior, Private: priv}
 
 	if m.PendingID != "" && (m.PendingOp == protocol.OpCreate || m.PendingOp == protocol.OpUpdate) {
@@ -246,6 +257,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			return
 		}
 		resp.State.Raw = state
+		r.setIdentity(resp.Identity, state)
 		setPrivate(ctx, resp.Private, res.Private, &resp.Diagnostics)
 		setMeta(ctx, resp.Private, written(), &resp.Diagnostics)
 		return
@@ -269,6 +281,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 	resp.State.Raw = state
+	r.setIdentity(resp.Identity, state)
 	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
 }
 
@@ -298,6 +311,7 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 	if pending != nil {
 		resp.State.Raw = req.State.Raw
+		r.setIdentity(resp.Identity, req.State.Raw)
 		setMeta(ctx, resp.Private, meta{PendingOp: protocol.OpUpdate, PendingID: pending.Operation.ID}, &resp.Diagnostics)
 		summary, detail := r.stillRunning(protocol.OpUpdate, pending, true)
 		resp.Diagnostics.AddError(summary, detail)
@@ -309,6 +323,7 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 	resp.State.Raw = state
+	r.setIdentity(resp.Identity, state)
 	setPrivate(ctx, resp.Private, final.Private, &resp.Diagnostics)
 	setMeta(ctx, resp.Private, written(), &resp.Diagnostics)
 }
@@ -353,6 +368,10 @@ func (r *linkResource) ImportState(ctx context.Context, req resource.ImportState
 	if !r.ready(&resp.Diagnostics) {
 		return
 	}
+	if req.ID == "" && req.Identity != nil && !req.Identity.Raw.IsNull() {
+		r.importByIdentity(req, resp, tftypes.NewValue(tftypes.String, r.rt.link.Digest()), &resp.Diagnostics)
+		return
+	}
 	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpImport), r.rt.typeID, protocol.OpImport, &protocol.ResourceRequest{ImportID: req.ID}, false)
 	if err != nil {
 		hint := ""
@@ -372,6 +391,7 @@ func (r *linkResource) ImportState(ctx context.Context, req resource.ImportState
 		return
 	}
 	resp.State.Raw = state
+	r.setIdentity(resp.Identity, state)
 	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
 }
 

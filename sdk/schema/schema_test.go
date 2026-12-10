@@ -126,6 +126,15 @@ func validDoc() *Document {
 	}
 }
 
+func TestWriteOnlyIsValid(t *testing.T) {
+	d := validDoc()
+	d.Resources["widget"].Attributes["password_wo"] = &Attribute{Type: TypeString, Optional: true, Sensitive: true, WriteOnly: true}
+	d.Resources["widget"].Attributes["password_version"] = &Attribute{Type: TypeInt64, Optional: true}
+	if err := Validate(d); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestValidateReportsAllProblems(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -154,9 +163,19 @@ func TestValidateReportsAllProblems(t *testing.T) {
 			lc := &d.Resources["widget"].Lifecycle
 			lc.ReadAfterWrite, lc.NaturalKey = "1h", []string{"nope"}
 		}, []string{"lifecycle.read_after_write", "lifecycle.natural_key[0]"}},
-		{"write-only not yet supported", func(d *Document) {
-			d.Resources["widget"].Attributes["secret"] = &Attribute{Type: TypeString, Optional: true, Sensitive: true, WriteOnly: true}
+		{"write-only computed", func(d *Document) {
+			d.Resources["widget"].Attributes["secret"] = &Attribute{Type: TypeString, Optional: true, Computed: true, WriteOnly: true}
 		}, []string{"attributes.secret.write_only"}},
+		{"write-only misuse", func(d *Document) {
+			r := d.Resources["widget"]
+			r.Attributes["a"] = &Attribute{Type: TypeString, Optional: true, WriteOnly: true, Default: "x"}
+			r.Attributes["b"] = &Attribute{Type: TypeString, Optional: true, WriteOnly: true, ReplaceOnChange: true}
+			r.Attributes["c"] = &Attribute{Type: TypeSet, Element: &TypeSpec{Type: TypeString}, Optional: true, WriteOnly: true}
+			r.Attributes["name"].WriteOnly = true
+			r.Lifecycle.NaturalKey = []string{"name"}
+			d.DataSources = map[string]*DataSource{"w": {Attributes: map[string]*Attribute{
+				"q": {Type: TypeString, Optional: true, WriteOnly: true}, "id": {Type: TypeString, Computed: true}}}}
+		}, []string{"attributes.a.write_only", "attributes.b.write_only", "attributes.c.write_only", "lifecycle.natural_key[0]", "data_sources.w.attributes.q.write_only"}},
 		{"list without element", func(d *Document) {
 			d.Resources["widget"].Attributes["tags"] = &Attribute{Type: TypeList, Optional: true}
 		}, []string{"attributes.tags.element"}},
@@ -167,9 +186,6 @@ func TestValidateReportsAllProblems(t *testing.T) {
 			one := int64(1)
 			d.Resources["widget"].Attributes["name"].Validators = &Validators{Min: &one}
 		}, []string{"min and max only apply"}},
-		{"write only gated", func(d *Document) {
-			d.Resources["widget"].Attributes["secret"] = &Attribute{Type: TypeString, Optional: true, WriteOnly: true}
-		}, []string{"write-only"}},
 		{"replace on computed", func(d *Document) {
 			d.Resources["widget"].Attributes["id"].ReplaceOnChange = true
 		}, []string{"replace_on_change"}},

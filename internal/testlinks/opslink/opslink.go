@@ -4,6 +4,8 @@ package opslink
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sync"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/value"
 )
 
 // Store backs the test-only "ops" Link, which exercises asynchronous
@@ -27,8 +30,14 @@ type Store struct {
 	buckets       map[string]map[string]any
 	bucketCreates int
 	// records become visible to reads only after visibleAfter.
-	records      map[string]time.Time
+	records      map[string]record
 	visibleAfter time.Duration
+	secrets      map[string]map[string]any
+}
+
+type record struct {
+	visibleAt time.Time
+	state     map[string]any
 }
 
 type jobOp struct {
@@ -39,7 +48,7 @@ type jobOp struct {
 
 // NewStore returns an empty store; operations finish after two polls.
 func NewStore() *Store {
-	return &Store{jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]time.Time{}, pollsLeft: 2}
+	return &Store{secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
 }
 
 // SetPollsLeft sets how many polls new operations stay pending (-1 = until FinishAll).
@@ -158,13 +167,15 @@ func (b buckets) Find(_ context.Context, req *link.FindRequest) (*link.FindRespo
 }
 
 func (b buckets) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
-	name, _ := req.Prior.String("name")
+	id, _ := req.Prior.String("id")
 	b.s.mu.Lock()
 	defer b.s.mu.Unlock()
-	if st, ok := b.s.buckets[name]; ok {
-		return &link.ReadResponse{State: st}, nil
+	for _, st := range b.s.buckets {
+		if st["id"] == id {
+			return &link.ReadResponse{State: st}, nil
+		}
 	}
-	return nil, link.NotFound("bucket %s", name)
+	return nil, link.NotFound("bucket %s", id)
 }
 
 func (b buckets) Update(context.Context, *link.UpdateRequest) (*link.UpdateResponse, error) {
@@ -188,20 +199,19 @@ func (r records) Create(_ context.Context, req *link.CreateRequest) (*link.Creat
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()
 	m["id"] = r.s.newID("rec")
-	r.s.records[m["id"].(string)] = time.Now().Add(r.s.visibleAfter)
+	r.s.records[m["id"].(string)] = record{visibleAt: time.Now().Add(r.s.visibleAfter), state: m}
 	return &link.CreateResponse{State: m}, nil
 }
 
 func (r records) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
 	id, _ := req.Prior.String("id")
-	st, _ := req.Prior.Map()
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()
-	at, ok := r.s.records[id]
-	if !ok || time.Now().Before(at) {
+	rec, ok := r.s.records[id]
+	if !ok || time.Now().Before(rec.visibleAt) {
 		return nil, link.NotFound("record %s", id)
 	}
-	return &link.ReadResponse{State: st}, nil
+	return &link.ReadResponse{State: rec.state}, nil
 }
 
 func (r records) Update(context.Context, *link.UpdateRequest) (*link.UpdateResponse, error) {
@@ -213,6 +223,53 @@ func (r records) Delete(_ context.Context, req *link.DeleteRequest) error {
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()
 	delete(r.s.records, id)
+	return nil
+}
+
+// --- secret: write-only attributes ---
+
+type secrets struct{ s *Store }
+
+func fingerprint(req value.Object) string {
+	v, _ := req.String("value_wo")
+	sum := sha256.Sum256([]byte(v))
+	return hex.EncodeToString(sum[:4])
+}
+
+func (x secrets) Create(_ context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
+	m, _ := req.Planned.Map()
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	m["id"] = x.s.newID("sec")
+	m["fingerprint"] = fingerprint(req.Config) // write-only values arrive in config only
+	x.s.secrets[m["id"].(string)] = m
+	return &link.CreateResponse{State: m}, nil
+}
+
+func (x secrets) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
+	id, _ := req.Prior.String("id")
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	if m, ok := x.s.secrets[id]; ok {
+		return &link.ReadResponse{State: m}, nil
+	}
+	return nil, link.NotFound("secret %s", id)
+}
+
+func (x secrets) Update(_ context.Context, req *link.UpdateRequest) (*link.UpdateResponse, error) {
+	m, _ := req.Planned.Map()
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	m["fingerprint"] = fingerprint(req.Config)
+	x.s.secrets[m["id"].(string)] = m
+	return &link.UpdateResponse{State: m}, nil
+}
+
+func (x secrets) Delete(_ context.Context, req *link.DeleteRequest) error {
+	id, _ := req.Prior.String("id")
+	x.s.mu.Lock()
+	defer x.s.mu.Unlock()
+	delete(x.s.secrets, id)
 	return nil
 }
 
@@ -240,6 +297,17 @@ func New(s *Store) (*link.Frozen, error) {
 		Lifecycle:  schema.Lifecycle{Update: false, ReadAfterWrite: "20s"},
 		Attributes: map[string]*schema.Attribute{"id": str(false, true), "value": str(true, false)},
 	}, records{s})
+	_ = l.Resource("secret", schema.Resource{
+		Identity:  schema.Identity{Attributes: []string{"id"}},
+		Lifecycle: schema.Lifecycle{Update: true},
+		Attributes: map[string]*schema.Attribute{
+			"id":            str(false, true),
+			"name":          str(true, false),
+			"value_wo":      {Type: schema.TypeString, Optional: true, Sensitive: true, WriteOnly: true},
+			"value_version": {Type: schema.TypeInt64, Optional: true},
+			"fingerprint":   {Type: schema.TypeString, Computed: true},
+		},
+	}, secrets{s})
 	return l.Freeze()
 }
 

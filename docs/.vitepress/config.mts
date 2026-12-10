@@ -23,6 +23,7 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Configuration', link: '/guide/configuration' },
+          { text: 'Upgrading', link: '/guide/upgrading' },
           { text: 'Troubleshooting', link: '/guide/troubleshooting' },
         ],
       },
@@ -31,6 +32,7 @@ export default defineConfig({
         items: [
           { text: 'Go SDK', link: '/authoring/go-sdk' },
           { text: 'Schema reference', link: '/authoring/schema' },
+          { text: 'Evolving a Link', link: '/authoring/evolving' },
           { text: 'Conformance', link: '/authoring/conformance' },
         ],
       },
@@ -55,6 +57,7 @@ export default defineConfig({
           { text: 'ADR 0008: Type prefix', link: '/architecture/adr/0008-type-prefix' },
           { text: 'ADR 0009: Write retries', link: '/architecture/adr/0009-write-retries' },
           { text: 'ADR 0010: Async operations and recovery', link: '/architecture/adr/0010-async-and-recovery' },
+          { text: 'ADR 0011: Newer Terraform features', link: '/architecture/adr/0011-newer-terraform-features' },
         ],
       },
     ],

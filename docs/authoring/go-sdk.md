@@ -177,6 +177,8 @@ h.Delete("widget", state)
 
 ## Changing a Link
 
+See [Evolving a Link](./evolving.md) for the full guide. In short:
+
 - A contract is identified by its digest. **Any** change to the document, including documentation, is a new contract. Bump `Version` accordingly.
 - Projects keep using the contract recorded in their `.terralink.cache` or pin until they deliberately adopt the new one. A gateway can serve several contracts at once: pass every supported `*link.Frozen` to `gateway.New`.
 - Never delete a type that users may still have in state. Mark it `Removed` first. Terraform cannot read state for a type that no longer exists.

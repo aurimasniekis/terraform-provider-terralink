@@ -182,6 +182,8 @@ func (v *validator) resource(path, id string, r *Resource) {
 			v.add(p, "identity attribute %q must be a string or int64", name)
 		case a.Optional && !a.Computed:
 			v.add(p, "identity attribute %q must be required or computed", name)
+		case a.WriteOnly:
+			v.add(p, "identity attribute %q cannot be write-only", name)
 		}
 	}
 	for i, name := range r.Lifecycle.NaturalKey {
@@ -190,6 +192,8 @@ func (v *validator) resource(path, id string, r *Resource) {
 			v.add(p, "attribute %q is not defined", name)
 		} else if !a.Required {
 			v.add(p, "natural key attribute %q must be required", name)
+		} else if a.WriteOnly {
+			v.add(p, "natural key attribute %q cannot be write-only", name)
 		}
 	}
 	if r.Lifecycle.ReadAfterWrite != "" {
@@ -350,7 +354,20 @@ func (v *validator) attribute(path string, a *Attribute, ctx attrContext, depth 
 		v.add(path+".stable", "only computed attributes can be stable")
 	}
 	if a.WriteOnly {
-		v.add(path+".write_only", "write-only attributes are not supported yet")
+		switch {
+		case !ctx.resource:
+			v.add(path+".write_only", "is only valid in resources")
+		case ctx.nested:
+			v.add(path+".write_only", "only top-level attributes can be write-only")
+		case a.Computed:
+			v.add(path+".write_only", "write-only attributes cannot be computed: their value never reaches state")
+		case a.Default != nil:
+			v.add(path+".write_only", "write-only attributes cannot have a default")
+		case a.ReplaceOnChange:
+			v.add(path+".write_only", "write-only attributes cannot force replacement, because Terraform never sees the previous value; pair the attribute with a version attribute that does")
+		case a.Type == TypeSet || a.Type == TypeNested:
+			v.add(path+".write_only", "set and nested attributes cannot be write-only")
+		}
 	}
 	if a.ReplaceOnChange && !a.Required && !a.Optional {
 		v.add(path+".replace_on_change", "only configurable attributes can force replacement")

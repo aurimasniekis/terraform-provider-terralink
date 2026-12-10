@@ -366,7 +366,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 
 	switch a.Type {
 	case schema.TypeString:
-		out := rschema.StringAttribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.StringAttribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep, Validators: lengthValidators(a.Validators)}
 		if replace {
 			out.PlanModifiers = append(out.PlanModifiers, stringplanmodifier.RequiresReplace())
@@ -379,7 +379,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 		}
 		return out, nil
 	case schema.TypeBool:
-		out := rschema.BoolAttribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.BoolAttribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep}
 		if replace {
 			out.PlanModifiers = append(out.PlanModifiers, boolplanmodifier.RequiresReplace())
@@ -392,7 +392,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 		}
 		return out, nil
 	case schema.TypeInt64:
-		out := rschema.Int64Attribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.Int64Attribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep, Validators: int64Validators(a.Validators)}
 		if replace {
 			out.PlanModifiers = append(out.PlanModifiers, int64planmodifier.RequiresReplace())
@@ -405,7 +405,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 		}
 		return out, nil
 	case schema.TypeNumber:
-		out := rschema.NumberAttribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.NumberAttribute{Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep}
 		if replace {
 			out.PlanModifiers = append(out.PlanModifiers, numberplanmodifier.RequiresReplace())
@@ -418,7 +418,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 		}
 		return out, nil
 	case schema.TypeList:
-		out := rschema.ListAttribute{ElementType: specType(a.Element), Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.ListAttribute{ElementType: specType(a.Element), Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep, Validators: listValidators(a.Validators)}
 		out.PlanModifiers = listMods(replace, stable)
 		if dflt != nil {
@@ -434,7 +434,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 		}
 		return out, nil
 	case schema.TypeMap:
-		out := rschema.MapAttribute{ElementType: specType(a.Element), Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.MapAttribute{ElementType: specType(a.Element), Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep, Validators: mapValidators(a.Validators)}
 		out.PlanModifiers = mapMods(replace, stable)
 		if dflt != nil {
@@ -446,7 +446,7 @@ func resourceAttribute(a *schema.Attribute, forceReplace bool) (rschema.Attribut
 		for k, f := range a.Fields {
 			fields[k] = specType(f)
 		}
-		out := rschema.ObjectAttribute{AttributeTypes: fields, Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive,
+		out := rschema.ObjectAttribute{AttributeTypes: fields, Required: a.Required, Optional: a.Optional, Computed: a.Computed, Sensitive: a.Sensitive, WriteOnly: a.WriteOnly,
 			Description: desc, MarkdownDescription: md, DeprecationMessage: dep}
 		out.PlanModifiers = objectMods(replace, stable)
 		if dflt != nil {

@@ -313,6 +313,12 @@ func encodeState(attrs map[string]*schema.Attribute, state any, isResource bool)
 	if !ok {
 		return nil, errors.New("state must be a JSON object")
 	}
+	// Write-only values live only in configuration; never return them.
+	for name, a := range attrs {
+		if a.WriteOnly {
+			m[name] = nil
+		}
+	}
 	if err := checkObject(attrs, m, ""); err != nil {
 		return nil, err
 	}

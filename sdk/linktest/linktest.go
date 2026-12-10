@@ -89,6 +89,8 @@ func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (plan
 	for name, a := range r.Attributes {
 		cv, set := config[name]
 		switch {
+		case a.WriteOnly:
+			planned[name] = nil // configuration only; never planned or stored
 		case set && cv != nil:
 			planned[name] = cv
 		case a.Default != nil:

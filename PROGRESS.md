@@ -13,7 +13,7 @@ _Last updated: 2026-12-10_
 | M2: schema completeness | ✅ Done. Every attribute kind and nesting mode, defaults, validators, sensitive and deprecated attributes are verified through Terraform with Platform Link. JSON Schema, canonicalization spec and cross-implementation vectors are published. |
 | M3: protocol robustness | ✅ Done. Covers retries, idempotent creates, asynchronous operations with timeout and resume, natural-key recovery, read-after-write, cancellation, a fault-injection middleware, the black-box conformance suite and CLI, and an OpenAPI 3.1 description. Each item is verified with Terraform or the reference gateways. |
 | M4: SDK reach | ✅ Done locally. Covers `http.Handler`, `Dispatch`, the fasthttp and Fiber v3 adapter modules, and tested mounts for net/http, chi, gorilla/mux, gin and Echo v5 behind service-owned auth middleware. Also `linktest.Conformance`, observer hooks with a runnable example, and the Foo and Platform reference Links. The adapter modules depend on the SDK through a `replace` until it is tagged. |
-| M5: evolution | 🟡 Partly done. Declarative `UpgradeState` migrations and `MoveState` across prefixes are verified. `terralink diff`, write-only attributes, resource identity and upgrade guides are not started. |
+| M5: evolution | ✅ Done. Covers `terralink diff` (breaking-change detection), declarative migrations, tombstones, multi-contract gateways, `MoveState` across prefixes, write-only attributes (Terraform 1.11+) and resource identity with import by identity (Terraform 1.12+), plus authoring and upgrade guides. |
 | M6: security and operations | 🟡 Partly done. See [SECURITY.md](SECURITY.md) for the implemented model. A threat-model document, benchmarks and an SSRF test suite are not done. |
 | M7: docs and release | 🟡 Partly done. The docs site builds. GoReleaser, signing, registry manifest, versioned docs and generated per-Link reference pages are not started. |
 | M8: RC and GA | ⬜ Not started |
@@ -62,6 +62,12 @@ _Last updated: 2026-12-10_
 | The fasthttp and Fiber v3 adapters pass conformance (Fiber mounted in a group with middleware), Link handlers can reach the framework context, and the body limit holds | `sdk/adapters/fasthttp`, `sdk/adapters/fiber` tests (`-race`) |
 | net/http, chi, gorilla/mux, gin and Echo v5 mounts pass conformance behind the service's own API-key middleware, which also guards discovery | `sdk/adapters/examples` `TestFrameworkMounts`. A mutation check (gin mount without prefix stripping) fails it. |
 | Observer events carry the outcome code for every request, including routing and validation errors | `sdk/observe` `ExampleFunc` |
+| `terralink diff` classifies changes (breaking, warning, info) and flags breaking changes without a major version bump | `sdk/schema` `TestDiff` (27 cases), `cmd/terralink` `TestDiffCommand` |
+| Write-only values reach the gateway on create and update, never appear in state, and a value-only change plans nothing (Terraform 1.11+) | `TestAccWriteOnly` |
+| Terraform < 1.11 rejects configurations that set a write-only attribute, so nothing is stored | `TestAccWriteOnlyRejectedBefore111` (run on 1.10.5 and 1.6.6) |
+| Resource identity is recorded and kept across updates, and import works by identity and by ID (Terraform 1.12+) | `TestAccResourceIdentity`. A mutation check confirmed the identity import path is exercised. |
+| Identity is advertised only for immutable identity attributes; state without stored identity keeps working | `TestIdentityOnlyWhenImmutable`; the full acceptance suite on 1.10.5 and 1.6.6 (which found and now covers the vanished-resource path) |
+| Gateways can read an object from its identity attributes alone | conformance check, which found two defects in the test Ops Link |
 | Example walkthrough (apply, import, wrong token, destroy) | Manual run recorded in `examples/foo-link/README.md` |
 
 ### Compatibility actually run

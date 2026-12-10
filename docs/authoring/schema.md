@@ -51,7 +51,20 @@ These rules apply to everyone, so every implementation computes the same digest:
 | `migrations` | Declarative state upgrades. See below. |
 | `removed` | `{ "message", "since" }`: a tombstone. Existing state can still be read and destroyed, but create, update and import fail with the message. |
 
-The attribute flag `write_only` is reserved for an upcoming release. It is currently **rejected**, so that no Link depends on behaviour the provider does not yet implement.
+### Resource identity
+
+With Terraform 1.12 or later, a type whose identity attributes can never change is exposed as Terraform **resource identity**. Users can then import with an `identity` instead of an import ID:
+
+```hcl
+import {
+  to       = tl_foo_widget.a
+  identity = { id = "wdg-0123456789ab" }
+}
+```
+
+An identity attribute qualifies when it is a `stable` computed attribute, such as a server-assigned `id`, or a required attribute that forces replacement (`replace_on_change`, or every attribute of a type without `update`). Types with a mutable identity attribute keep working, but without resource identity.
+
+Import by identity reads the object with a prior state that holds only the identity attributes. The gateway's `read` must therefore locate an object from those alone. The [conformance suite](./conformance.md) checks this.
 
 ### Migrations
 
@@ -81,11 +94,31 @@ Data sources have `docs`, `attributes` and `deprecation`. Configurable attribute
 | `required` / `optional` / `computed` | Combinations: `required`; `optional`; `computed`; `optional`+`computed` (the service fills a value when it is not configured). |
 | `stable` | Computed only. The value never changes after creation (for example `id`), so plans show the known value instead of "known after apply". |
 | `sensitive` | Redacted in plan output. Still stored in state. |
+| `write_only` | The value is sent to the gateway in `config` on create and update, but is **never** stored in plan or state. Requires Terraform 1.11 or later; older versions reject configurations that set it. Only top-level, configurable, non-set attributes in resources qualify, with no default and no `replace_on_change`. See [write-only attributes](#write-only-attributes). |
 | `replace_on_change` | Changing the value replaces the resource. |
 | `default` | Static default for `optional`+`computed` attributes. Must match the type; for `number`, use a string. |
 | `validators` | `min_length`, `max_length`, `pattern` (RE2), `one_of`, `one_of_docs`, `min`, `max`, `min_items`, `max_items`. Terraform enforces them at plan time. |
 | `description`, `description_md`, `example` | Shown in editor hover, `terraform providers schema -json`, and generated docs. |
 | `deprecation` | Attribute-level deprecation warning. |
+
+### Write-only attributes
+
+Use write-only attributes for secrets that the service needs but Terraform should not keep, such as an initial password. Terraform cannot see a write-only value afterwards, so changing it alone plans nothing. Pair it with an ordinary version attribute that users bump to roll the secret:
+
+```json
+"password_wo":      { "type": "string", "optional": true, "sensitive": true, "write_only": true },
+"password_version": { "type": "int64", "optional": true }
+```
+
+```hcl
+resource "tl_db_user" "app" {
+  name             = "app"
+  password_wo      = var.password
+  password_version = 2 # bump to send a new password
+}
+```
+
+The handler reads the value from `req.Config`. Planned and prior values are always null, and the SDK clears it from returned state.
 
 ## Documentation
 
