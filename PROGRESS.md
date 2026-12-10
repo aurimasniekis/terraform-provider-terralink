@@ -16,7 +16,7 @@ _Last updated: 2026-12-10_
 | M5: evolution | ✅ Done. Covers `terralink diff` (breaking-change detection), declarative migrations, tombstones, multi-contract gateways, `MoveState` across prefixes, write-only attributes (Terraform 1.11+) and resource identity with import by identity (Terraform 1.12+), plus authoring and upgrade guides. |
 | M6: security and operations | ✅ Done locally. Covers the [threat model](docs/architecture/threat-model.md) (each control is tied to a test), the SSRF guard for schema-fetch redirects, pin enforcement on cache hits, cache file hardening, end-to-end credential redaction at TRACE, and benchmarks. No independent security review has been done. |
 | M7: docs and release | ✅ Done locally, not yet run on GitHub. Covers GoReleaser (mirroring the sibling providers), release and security workflows, a release smoke test (archive checksum, install through a filesystem mirror, apply, no-drift plan, destroy), `terralink docs` with generated Foo and Platform reference pages, an operations guide, a release guide, a changelog and versioned docs. **Not yet:** a GPG key, a Registry listing, or any release workflow run. External links are not checked. |
-| M8: RC and GA | 🟡 Done to the extent possible locally. Covers the compatibility matrix (run locally on six Terraform versions and two Go versions; configured in CI for Linux, macOS and Windows), the soak test with injected faults, and the [readiness report](READINESS.md) with GA criteria. **Verdict: not production-ready.** CI has never run, nothing is released, and there has been no external review and no real Link in production. |
+| M8: RC and GA | 🟡 Done to the extent possible locally. Covers the compatibility matrix (run locally on six Terraform versions and two Go versions; configured in CI for Linux, macOS and Windows), the soak test with injected faults, and the [readiness report](READINESS.md) with GA criteria. **Verdict: not production-ready.** CI runs on GitHub for every pull request and on pushes to main, nothing is released, and there has been no external review and no real Link in production. |
 | Docs site and second implementation | ✅ Done locally. The documentation site was rebuilt as the product's home: a landing page, an introduction (what it is, why, concepts), task guides (installation, multiple Links, pinning and caching, importing), an authoring overview, a frameworks page, an any-language page, a CLI reference, project status, an FAQ and contributing. It has a logo, a theme and social metadata, and was checked in a browser. A second, independent implementation (`examples/python-link`, standard-library Python) was built from the specification alone. It passes the conformance suite and the canonical vectors, and it exposed four spec/implementation mismatches, now fixed with tests: an empty delete body, case-insensitive and trailing request data, the handshake ignoring `contract.link`, and wrong OpenAPI codes. Not yet deployed to GitHub Pages. |
 
 ## Verified behaviours
@@ -92,7 +92,8 @@ _Last updated: 2026-12-10_
 | macOS, Go 1.27.2, Terraform **1.17.0** | All unit, acceptance and e2e tests pass (`-race`) |
 | macOS, Terraform **1.6.6, 1.8.5, 1.10.5, 1.11.4, 1.12.2** | Acceptance and e2e tests pass. Gated tests skip below their version: `moved` needs 1.8, write-only 1.11, identity 1.12. Each gated feature ran on its first supported version. |
 | macOS, Go **1.26.9** (minimum) | Unit tests of all five modules pass |
-| Linux and Windows | The acceptance job runs on Windows (Terraform 1.17) in CI and blocks merges, like Linux and macOS. No local Windows run is recorded. |
+| Linux, Terraform 1.6.*, 1.8.*, 1.10.*, 1.11.*, 1.12.*, 1.17.* | Acceptance job runs in CI on all six versions and fails CI on failure. |
+| Windows, Terraform **1.17.0** | Acceptance job runs in CI and fails CI on failure, like Linux and macOS. No local Windows run is recorded. |
 | OpenTofu | Not tested |
 
 ### Benchmarks (macOS, Apple M1 Max, Go 1.27.2; indicative only)
@@ -107,7 +108,7 @@ These are run once per CI build (`-benchtime 1x`) so they keep compiling. CI doe
 
 ## Known gaps and risks
 
-- Windows behaviour (file locking, atomic rename) is covered only by the CI acceptance job, which blocks merges. It has not been checked by hand on Windows.
+- Windows behaviour (file locking, atomic rename) is covered only by the CI acceptance job, which fails CI when it breaks. It has not been checked by hand on Windows.
 - A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
 - Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
 - The provider address is `aurimasniekis/terralink`. A signing key is needed before the first release.
