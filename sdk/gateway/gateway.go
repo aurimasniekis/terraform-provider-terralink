@@ -140,6 +140,17 @@ type Response struct {
 
 type ctxKey struct{}
 
+// MaxBodyBytes is the request body limit; adapters that read bodies
+// themselves enforce it.
+func (g *Gateway) MaxBodyBytes() int64 { return g.maxBody }
+
+// WithHTTPRequest returns ctx carrying r, so handlers can use
+// RequestFromContext. Adapters for non-net/http servers can call it with a
+// request they build.
+func WithHTTPRequest(ctx context.Context, r *http.Request) context.Context {
+	return context.WithValue(ctx, ctxKey{}, r)
+}
+
 // RequestFromContext returns the *http.Request when the gateway is served
 // through ServeHTTP.
 func RequestFromContext(ctx context.Context) (*http.Request, bool) {
@@ -192,12 +203,21 @@ func (g *Gateway) Dispatch(ctx context.Context, req Request) (resp Response) {
 		}
 		resp.Header.Set(protocol.HeaderRequestID, reqID)
 		ev.Status = resp.Status
+		if ev.Code == "" && resp.Status >= 400 {
+			var er protocol.ErrorResponse
+			if json.Unmarshal(resp.Body, &er) == nil && len(er.Diagnostics) > 0 {
+				ev.Code = er.Diagnostics[0].Code
+			}
+		}
 		ev.Duration = time.Since(start)
 		g.observer.Observe(ctx, ev)
 		g.logger.InfoContext(ctx, "terralink request", "request_id", reqID, "method", req.Method, "path", req.Path,
 			"link", ev.Link, "type", ev.Type, "op", ev.Op, "status", resp.Status, "code", ev.Code, "duration", ev.Duration)
 	}()
 
+	if int64(len(req.Body)) > g.maxBody {
+		return errorResponse(http.StatusRequestEntityTooLarge, protocol.CodeInvalidArgument, "Request body too large", fmt.Sprintf("The limit is %d bytes.", g.maxBody), 0)
+	}
 	p := req.Path
 	if g.prefix != "" {
 		if !strings.HasPrefix(p, g.prefix+"/") {

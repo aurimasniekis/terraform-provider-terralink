@@ -1,17 +1,15 @@
-package conformance_test
+package examples_test
 
 import (
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/aurimasniekis/terraform-provider-terralink/examples/foo-link/foolink"
 	"github.com/aurimasniekis/terraform-provider-terralink/examples/platform-link/platformlink"
-	"github.com/aurimasniekis/terraform-provider-terralink/internal/conformance"
-	"github.com/aurimasniekis/terraform-provider-terralink/internal/testlinks/opslink"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/conformance"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/gateway"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
@@ -92,97 +90,6 @@ func TestPlatformGatewayConforms(t *testing.T) {
 	})
 	if rep.Failed() {
 		t.Fatal("Platform gateway failed conformance")
-	}
-}
-
-func TestOpsGatewayConforms(t *testing.T) {
-	frozen, err := opslink.New(opslink.NewStore())
-	if err != nil {
-		t.Fatal(err)
-	}
-	rep := run(t, gateway.MustNew([]*link.Frozen{frozen}), conformance.Config{
-		Document: parsed(t, frozen),
-		Fixtures: conformance.Fixtures{Resources: map[string]conformance.ResourceFixture{
-			"job":    {Create: map[string]any{"name": "a"}, Update: map[string]any{"name": "b"}},
-			"bucket": {Create: map[string]any{"name": "logs"}},
-			"record": {Create: map[string]any{"value": "v"}},
-		}},
-	})
-	if rep.Failed() {
-		t.Fatal("Ops gateway failed conformance")
-	}
-	for _, want := range []string{"lookup by natural key", "resource job: update returns"} {
-		found := false
-		for _, r := range rep.Results {
-			found = found || (r.Status == conformance.Pass && strings.Contains(r.Name, want))
-		}
-		if !found {
-			t.Errorf("no passing check %q", want)
-		}
-	}
-}
-
-// The suite must catch broken gateways, or passing it means nothing.
-func TestBrokenGatewaysFail(t *testing.T) {
-	frozen, _ := foolink.New(foolink.NewStore())
-	doc := parsed(t, frozen)
-	good := gateway.MustNew([]*link.Frozen{frozen})
-	cases := map[string]struct {
-		h    http.Handler
-		want string
-	}{
-		"accepts any contract": {
-			h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if strings.HasSuffix(r.URL.Path, "/handshake") {
-					w.Header().Set("Content-Type", "application/json")
-					_, _ = w.Write([]byte(`{"protocol":"v1","contract":{"link":"foo","version":"x","digest":"` + doc.Digest + `"}}`))
-					return
-				}
-				good.ServeHTTP(w, r)
-			}),
-			want: "rejects an unknown contract",
-		},
-		"rewrites a configured value": {
-			h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				rec := httptest.NewRecorder()
-				good.ServeHTTP(rec, r)
-				body := rec.Body.String()
-				if strings.HasSuffix(r.URL.Path, "/create") {
-					body = strings.Replace(body, `"name":"conformance"`, `"name":"CONFORMANCE"`, 1)
-				}
-				for k, v := range rec.Header() {
-					w.Header()[k] = v
-				}
-				w.WriteHeader(rec.Code)
-				_, _ = w.Write([]byte(body))
-			}),
-			want: "create returns a conforming state",
-		},
-		"never deletes": {
-			h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if strings.HasSuffix(r.URL.Path, "/delete") {
-					w.Header().Set("Content-Type", "application/json")
-					_, _ = w.Write([]byte(`{}`))
-					return
-				}
-				good.ServeHTTP(w, r)
-			}),
-			want: "read after delete",
-		},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			// Fresh store per case.
-			fr, _ := foolink.New(foolink.NewStore())
-			good = gateway.MustNew([]*link.Frozen{fr})
-			rep := run(t, tc.h, conformance.Config{Document: doc, Fixtures: fooFixtures})
-			for _, r := range rep.Results {
-				if r.Status == conformance.Fail && strings.Contains(r.Name, tc.want) {
-					return
-				}
-			}
-			t.Fatalf("expected a failure in %q", tc.want)
-		})
 	}
 }
 

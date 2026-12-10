@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aurimasniekis/terraform-provider-terralink/internal/conformance"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/conformance"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )

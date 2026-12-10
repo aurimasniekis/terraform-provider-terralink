@@ -124,16 +124,26 @@ http.ListenAndServe(":8080", yourAuthMiddleware(g))
 
 ### Mounting in web frameworks
 
-`*gateway.Gateway` is an `http.Handler`:
+`*gateway.Gateway` is an `http.Handler`. Every mount below is taken from [`sdk/adapters/examples`](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/sdk/adapters/examples). There it sits behind the framework's own API-key middleware and passes the [conformance suite](./conformance.md) in CI. Each one serves the gateway under `/terraform`, so users set `endpoint = "https://<host>/terraform"`.
 
 | Framework | Mount |
 |---|---|
-| net/http | `mux.Handle("/", g)` |
-| chi | `r.Mount("/terraform", http.StripPrefix("/terraform", g))` or `gateway.WithPathPrefix("/terraform")` |
-| gorilla/mux | `r.PathPrefix("/").Handler(g)` |
-| gin | `r.Any("/terralink/*any", gin.WrapH(g))` and `r.GET("/.well-known/terralink", gin.WrapH(g))` |
-| echo | `e.Any("/terralink/*", echo.WrapHandler(g))` |
+| net/http | `mux.Handle("/terraform/", http.StripPrefix("/terraform", g))` |
+| chi | `r.Route("/terraform", func(r chi.Router) { r.Use(auth); r.Mount("/", http.StripPrefix("/terraform", g)) })` |
+| gorilla/mux | `sub := r.PathPrefix("/terraform").Subrouter(); sub.Use(auth); sub.PathPrefix("/").Handler(http.StripPrefix("/terraform", g))` |
+| gin | `grp := r.Group("/terraform", auth); grp.Any("/*path", gin.WrapH(http.StripPrefix("/terraform", g)))` |
+| Echo v5 | `grp := e.Group("/terraform", auth); grp.Any("/*", echo.WrapHandler(http.StripPrefix("/terraform", g)))` |
+| fasthttp | `fasthttp.ListenAndServe(addr, fasthttpadapter.Handler(g))` from module `sdk/adapters/fasthttp` |
+| Fiber v3 | `fiberadapter.Mount(app, g)` from module `sdk/adapters/fiber`. For a group, create the gateway with `gateway.WithPathPrefix`. |
 | anything else | `g.Dispatch(ctx, gateway.Request{Method, Path, Header, Body})` returns a `gateway.Response` |
+
+Instead of `http.StripPrefix`, you can create the gateway with `gateway.WithPathPrefix("/terraform")`.
+
+The fasthttp and Fiber adapters are separate Go modules, so their dependencies never reach services that do not use them. Inside Link handlers, `fasthttpadapter.RequestCtx(ctx)` and `fiberadapter.FiberCtx(ctx)` return the framework's request. With net/http-based frameworks, use `gateway.RequestFromContext(ctx)`. fasthttp and Fiber limit request bodies to 4 MiB by default. The gateway's own limit (`gateway.WithMaxBodyBytes`, default 16 MiB) applies on top.
+
+### Observability
+
+`gateway.WithLogger(*slog.Logger)` logs one line per request, with the request ID, Link, type, operation, status, error code and duration. `gateway.WithObserver` receives the same data as an `observe.Event` for metrics and tracing. See the runnable `observe.ExampleFunc`, which counts requests by outcome. Handler errors that are not `link.Error`s are logged with their text, but users only see a generic message.
 
 ## 4. Publish definitions
 
@@ -163,7 +173,7 @@ h.Delete("widget", state)
 
 `linktest.NewFaults(handler, faults...)` wraps any `http.Handler` and injects failures: lost responses (`DropResponse`), unsent requests (`DropRequest`), `Unavailable` and `RateLimited` answers with `Retry-After`, and delays. Use it to check that your idempotency keys and natural keys really prevent duplicates.
 
-Before releasing, run the [conformance suite](./conformance.md) against a deployed gateway.
+`linktest.Conformance(t, handler, mount, frozen, fixtures, headers)` runs the [conformance suite](./conformance.md) against your handler, including your middleware and router, inside `go test`. Before releasing, also run `terralink conformance` against a deployed gateway.
 
 ## Changing a Link
 

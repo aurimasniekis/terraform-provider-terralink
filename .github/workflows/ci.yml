@@ -41,6 +41,30 @@ jobs:
       - name: unit tests (provider)
         run: go test -race -count=1 ./...
 
+  adapters:
+    name: adapters (${{ matrix.module }})
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [fasthttp, fiber, examples]
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: sdk/adapters/${{ matrix.module }}/go.mod
+          cache-dependency-path: sdk/adapters/${{ matrix.module }}/go.sum
+      - name: go mod tidy is clean
+        working-directory: sdk/adapters/${{ matrix.module }}
+        run: go mod tidy && git diff --exit-code go.mod go.sum
+      - name: vet and test (runs the conformance suite)
+        working-directory: sdk/adapters/${{ matrix.module }}
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+
   acceptance:
     name: acceptance (terraform ${{ matrix.terraform }})
     runs-on: ubuntu-latest

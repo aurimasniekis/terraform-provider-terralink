@@ -57,4 +57,14 @@ Fixtures give the configuration for each type. Without a fixture, a type only ge
 
 ## In Go tests
 
-The suite is also a Go package used by Terralink's own tests. They run it against the Foo and Platform reference gateways, against a test Link with asynchronous, natural-key and eventually consistent types, and against deliberately broken gateways, to prove that it catches them.
+The suite is the Go package `sdk/conformance`. `linktest.Conformance` runs it inside `go test` against your router and middleware:
+
+```go
+func TestConformance(t *testing.T) {
+    frozen, _ := mylink.New(store)
+    h := myRouter(gateway.MustNew([]*link.Frozen{frozen}))
+    linktest.Conformance(t, h, "/terraform", frozen, fixtures, map[string]string{"X-Api-Key": "test"})
+}
+```
+
+Terralink's own tests use it too. They run it against the Foo and Platform reference gateways, against every framework mount in `sdk/adapters`, against a test Link with asynchronous, natural-key and eventually consistent types, and against deliberately broken gateways, to prove that it catches them.
