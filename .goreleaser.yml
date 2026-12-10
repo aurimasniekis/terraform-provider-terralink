@@ -1,9 +1,11 @@
 # Release configuration for the Terraform Registry (https://developer.hashicorp.com/terraform/registry/providers/publishing).
-# Run by .github/workflows/release.yml on v* tags. Check it locally with:
+# Run by .github/workflows/release.yml on v* tags, after the SDK has been tagged
+# (sdk/vX.Y.Z) and the root module switched to it; the ordered steps are in the
+# runbook in docs/contributing/releasing.md. Check it locally with:
 #   goreleaser check && goreleaser release --snapshot --clean --skip=sign
 # Only the provider is released here. The terralink CLI is installed with
-# `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@<tag>`,
-# and the SDK is tagged separately as sdk/vX.Y.Z (see docs/contributing/releasing.md).
+# `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@<tag>`.
+# Tags are never moved or deleted; a broken release is fixed by the next patch.
 version: 2
 
 project_name: terraform-provider-terralink

@@ -2,9 +2,11 @@ name: release
 
 # Builds, signs and drafts a GitHub release for the Terraform Registry when a
 # provider tag (v*) is pushed. SDK tags (sdk/v*) do not match and need no build.
-# Owner prerequisites (docs/contributing/releasing.md): the GPG_PRIVATE_KEY and
-# PASSPHRASE repository secrets, and the public key registered in the
-# Terraform Registry namespace aurimasniekis.
+# Run it from the ordered runbook in docs/contributing/releasing.md: SDK tag,
+# module switch PR, then the provider tag on its merge commit. Prerequisites
+# (already set up): the GPG_PRIVATE_KEY and PASSPHRASE repository secrets, and
+# the public key registered in the Terraform Registry namespace aurimasniekis.
+# Tags are never moved or deleted; a broken release is fixed by the next patch.
 #
 # A manual dispatch runs the separate signing-dry-run job: it imports the key,
 # builds a snapshot, signs the checksums and verifies the signature. That job is

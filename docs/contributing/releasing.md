@@ -9,11 +9,15 @@ The repository ships four kinds of artifact, each versioned on its own:
 | Go SDK module | `sdk/vX.Y.Z` | the Go module proxy |
 | Adapter modules | `sdk/adapters/<name>/vX.Y.Z` | the Go module proxy |
 
-## One-time setup (repository owner)
+## One-time setup (done)
 
-1. Create a GPG signing key. Add the armored private key and its passphrase as the `GPG_PRIVATE_KEY` and `PASSPHRASE` repository secrets.
-2. Add the public key to the `aurimasniekis` namespace in the Terraform Registry, then publish the provider from the GitHub repository.
-3. Set GitHub Pages to deploy from GitHub Actions.
+These were completed before the first release and need no repeating:
+
+- The GPG signing key exists, and its armored private key and passphrase are stored as the `GPG_PRIVATE_KEY` and `PASSPHRASE` repository secrets.
+- The public key is registered in the `aurimasniekis` namespace in the Terraform Registry.
+- GitHub Pages deploys from GitHub Actions.
+
+Still to do once, at the first release: [add the provider in the Registry](#_6-first-release-only-add-the-provider-in-the-registry).
 
 ## Checking a release locally
 
@@ -24,19 +28,85 @@ scripts/release-smoke.sh                            # installs the local archive
 
 CI runs both on every push (the `release-snapshot` job).
 
-## Releasing the provider
+## Release runbook
 
-1. Make sure `main` is green, including the `security` workflow.
-2. Move the `Unreleased` entries in `CHANGELOG.md` under the new version.
-3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. The release workflow tests, scans, builds, signs and runs the smoke test on the release archive. It creates a **draft** GitHub release.
-5. Review the draft (archives, `SHA256SUMS`, `.sig`, `manifest.json`) and publish it. The Registry picks it up.
-6. Add the tag to `docs/versions.json` on `main`. The docs workflow then builds an archived copy of that version's docs under `v/<tag>/`.
+Follow the steps in order. The first release is `v0.1.0`; later releases use the same steps, skipping the first-time-only one.
 
-## Releasing the SDK
+::: warning Tags are never moved or deleted
+Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. If a release turns out broken, do not retag. Fix forward and release the next patch version (for example `v0.1.1`).
+:::
 
-1. Tag the SDK: `git tag sdk/vX.Y.Z && git push origin sdk/vX.Y.Z`.
-2. In each adapter module, remove the `replace` directive, require the new SDK version, and run `GOWORK=off go mod tidy`. Commit, then tag `sdk/adapters/<name>/vX.Y.Z`.
+### 1. Pre-tag checklist
+
+- `main` is green, including the `security` workflow and the Windows acceptance job.
+- The signing dry run passes on `main`: in the Actions tab, run the `release` workflow manually on `main` (`workflow_dispatch`). Its `signing-dry-run` job imports the key, builds a snapshot, signs the checksums and verifies the signature, without publishing anything. Repeat it if the release configuration or the signing secrets changed since it last passed.
+- `goreleaser check` passes, and the local snapshot and smoke test above succeed.
+- The `Unreleased` entries in `CHANGELOG.md` are moved under the new version.
+- The docs build passes (`pnpm --dir docs build`).
+
+### 2. Tag the SDK
+
+```sh
+git tag sdk/vX.Y.Z && git push origin sdk/vX.Y.Z
+```
+
+The tag is picked up by the Go module proxy; no build runs. Verify that it resolves before continuing:
+
+```sh
+GOWORK=off GOFLAGS=-mod=mod go list -m github.com/aurimasniekis/terraform-provider-terralink/sdk@vX.Y.Z
+```
+
+### 3. Switch the modules to the tagged SDK
+
+Open a pull request that, in the root module and in each adapter module (`sdk/adapters/fasthttp`, `sdk/adapters/fiber`, `sdk/adapters/examples`):
+
+- removes the `replace` directive for the SDK,
+- requires `github.com/aurimasniekis/terraform-provider-terralink/sdk vX.Y.Z`,
+- runs `GOWORK=off go mod tidy`.
+
+Merge it once CI is green.
+
+::: danger Keep `sdk/` unchanged
+Nothing under `sdk/` may change between the SDK tag and the provider tag. The provider is built against the tagged SDK, so a later change there would ship code that differs from what the tag contains. If `sdk/` must change, tag a new SDK version and repeat from step 2.
+:::
+
+### 4. Tag the provider and the adapters
+
+On the merge commit of the pull request from step 3:
+
+```sh
+git tag vX.Y.Z <merge-commit>
+git tag sdk/adapters/fasthttp/vX.Y.Z <merge-commit>
+git tag sdk/adapters/fiber/vX.Y.Z <merge-commit>
+git push origin vX.Y.Z sdk/adapters/fasthttp/vX.Y.Z sdk/adapters/fiber/vX.Y.Z
+```
+
+The `examples` module is sample code and is not tagged. The adapter tags need no build; the `vX.Y.Z` tag starts the release workflow, which tests, scans, builds, signs and runs the smoke test on the release archive, then creates a **draft** GitHub release.
+
+### 5. Review and publish the draft
+
+Check that the draft has the archives for every os/arch, `SHA256SUMS`, `SHA256SUMS.sig` and `manifest.json`, and that the notes match the changelog. Publish it.
+
+### 6. First release only: add the provider in the Registry
+
+In the Terraform Registry UI, choose **Publish → Provider**, pick the `aurimasniekis` namespace and this GitHub repository. The Registry reads the published release and its signature. Later releases are picked up automatically.
+
+Do this after step 5: the Registry needs a published, signed release to ingest.
+
+### 7. Add the tag to the docs versions
+
+Add the tag to `docs/versions.json` on `main` (through a pull request). The docs workflow then builds an archived copy of that version's docs under `v/<tag>/`.
+
+### 8. Post-release verification
+
+- The Registry lists `vX.Y.Z` for `aurimasniekis/terralink`, and a fresh directory with `required_providers` pinned to it runs `terraform init` successfully.
+- `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@vX.Y.Z` works and `terralink version` prints `vX.Y.Z`.
+- The SDK and adapter versions resolve on the Go module proxy (`go list -m <module>@vX.Y.Z`).
+- The docs site shows the new version in its version menu.
+
+## Version strings
+
+A release build gets its version from the GoReleaser ldflags, and a `go install ...@vX.Y.Z` build reports the module version. A plain `go build` in a git checkout reports the VCS pseudo-version (commit and dirty state) instead of `dev`, so a local build can be told apart from a release.
 
 ## Compatibility promises
 
