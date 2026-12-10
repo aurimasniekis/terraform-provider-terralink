@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aurimasniekis/terraform-provider-terralink/internal/buildinfo"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/conformance"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
@@ -36,6 +37,7 @@ Run "terralink <command> -h" for the flags of a command.
 `
 
 func main() {
+	version = buildinfo.Current(version)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))

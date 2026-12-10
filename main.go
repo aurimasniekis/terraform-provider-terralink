@@ -15,6 +15,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 
+	"github.com/aurimasniekis/terraform-provider-terralink/internal/buildinfo"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/plog"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/provider"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/snapshot"
@@ -28,6 +29,7 @@ var (
 )
 
 func main() {
+	version = buildinfo.Current(version)
 	var debug bool
 	flag.BoolVar(&debug, "debug", false, "start the provider in debug mode for use with delve")
 	flag.Parse()
