@@ -21,7 +21,7 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 
 | Criterion | Status |
 |---|---|
-| Signed release on the Terraform Registry | Signing key and secrets are configured; waiting for the first signed release and the Registry listing |
+| Signed release on the Terraform Registry | Signing key and secrets are configured, and the signing dry run passed (2026-12-10); waiting for the first signed release and the Registry listing |
 | SDK and adapter modules tagged | Waiting for the first release |
 | Independent security review | Not done |
 | Outside review of protocol v1 and `terralink.schema/v1` before 1.0 | Not done |
