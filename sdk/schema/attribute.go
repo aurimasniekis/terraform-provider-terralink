@@ -64,8 +64,10 @@ type Attribute struct {
 	// Sensitive redacts the value in Terraform UI output. It does NOT keep
 	// the value out of Terraform state.
 	Sensitive bool `json:"sensitive,omitempty"`
-	// WriteOnly values are sent to the gateway but never persisted in state
-	// (Terraform >= 1.11). Not supported yet; rejected by validation.
+	// WriteOnly values are sent to the gateway in config on create and
+	// update but never stored in plan or state (Terraform >= 1.11). Only
+	// top-level, configurable, non-set resource attributes without a
+	// default or ReplaceOnChange qualify.
 	WriteOnly bool `json:"write_only,omitempty"`
 	// ReplaceOnChange forces resource replacement when the value changes.
 	ReplaceOnChange bool `json:"replace_on_change,omitempty"`

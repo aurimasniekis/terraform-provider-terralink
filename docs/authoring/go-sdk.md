@@ -9,7 +9,7 @@ go get github.com/aurimasniekis/terraform-provider-terralink/sdk
 ```
 
 ::: tip Other languages
-The protocol is plain HTTP+JSON. Any language can implement a Link by serving the endpoints in the [protocol reference](../reference/protocol.md) and publishing a [schema document](./schema.md).
+The protocol is plain HTTP+JSON. See [Any language](./any-language.md) for implementing a Link without the SDK, with a complete Python example.
 :::
 
 ## 1. Define the Link
@@ -124,26 +124,7 @@ http.ListenAndServe(":8080", yourAuthMiddleware(g))
 
 ### Mounting in web frameworks
 
-`*gateway.Gateway` is an `http.Handler`. Every mount below is taken from [`sdk/adapters/examples`](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/sdk/adapters/examples). There it sits behind the framework's own API-key middleware and passes the [conformance suite](./conformance.md) in CI. Each one serves the gateway under `/terraform`, so users set `endpoint = "https://<host>/terraform"`.
-
-| Framework | Mount |
-|---|---|
-| net/http | `mux.Handle("/terraform/", http.StripPrefix("/terraform", g))` |
-| chi | `r.Route("/terraform", func(r chi.Router) { r.Use(auth); r.Mount("/", http.StripPrefix("/terraform", g)) })` |
-| gorilla/mux | `sub := r.PathPrefix("/terraform").Subrouter(); sub.Use(auth); sub.PathPrefix("/").Handler(http.StripPrefix("/terraform", g))` |
-| gin | `grp := r.Group("/terraform", auth); grp.Any("/*path", gin.WrapH(http.StripPrefix("/terraform", g)))` |
-| Echo v5 | `grp := e.Group("/terraform", auth); grp.Any("/*", echo.WrapHandler(http.StripPrefix("/terraform", g)))` |
-| fasthttp | `fasthttp.ListenAndServe(addr, fasthttpadapter.Handler(g))` from module `sdk/adapters/fasthttp` |
-| Fiber v3 | `fiberadapter.Mount(app, g)` from module `sdk/adapters/fiber`. For a group, create the gateway with `gateway.WithPathPrefix`. |
-| anything else | `g.Dispatch(ctx, gateway.Request{Method, Path, Header, Body})` returns a `gateway.Response` |
-
-Instead of `http.StripPrefix`, you can create the gateway with `gateway.WithPathPrefix("/terraform")`.
-
-The fasthttp and Fiber adapters are separate Go modules, so their dependencies never reach services that do not use them. Inside Link handlers, `fasthttpadapter.RequestCtx(ctx)` and `fiberadapter.FiberCtx(ctx)` return the framework's request. With net/http-based frameworks, use `gateway.RequestFromContext(ctx)`. fasthttp and Fiber limit request bodies to 4 MiB by default. The gateway's own limit (`gateway.WithMaxBodyBytes`, default 16 MiB) applies on top.
-
-### Observability
-
-`gateway.WithLogger(*slog.Logger)` logs one line per request, with the request ID, Link, type, operation, status, error code and duration. `gateway.WithObserver` receives the same data as an `observe.Event` for metrics and tracing. See the runnable `observe.ExampleFunc`, which counts requests by outcome. Handler errors that are not `link.Error`s are logged with their text, but users only see a generic message.
+`*gateway.Gateway` is an `http.Handler`. Mount it under any path in net/http, chi, gorilla/mux, gin or Echo, or use the fasthttp and Fiber adapters. Put it behind your own authentication middleware. [Web frameworks](./frameworks.md) has a tested example for each framework, plus logging and metrics hooks.
 
 ## 4. Publish definitions
 
@@ -158,14 +139,7 @@ Users point `terralink.hcl` at your definitions in one of two ways:
 
 Publish the digest (`frozen.Digest()`) with each release so users can pin it.
 
-Generate reference pages for your users from the same document:
-
-```sh
-terralink docs --out docs/foo examples/foo.schema.json            # index.md, resources/*.md, data-sources/*.md
-terralink docs --out docs/foo --check examples/foo.schema.json    # in CI: fail if the pages are stale
-```
-
-The pages use the Registry's layout: required, optional and read-only attributes, constraints, defaults, nested schemas, import instructions and behaviour notes. They are generated from the docs metadata in your definition. Pass `--prefix` to document a project's prefix. The [Foo Link](../links/foo/) and [Platform Link](../links/platform/) reference pages on this site are produced this way. In Go, use the `sdk/docgen` package.
+Generate Registry-style reference pages for your users from the same document with `terralink docs`. See [Publishing reference docs](./publishing-docs.md).
 
 ## 5. Test
 

@@ -80,7 +80,7 @@ A cache hit makes no network calls. Gateway overhead in the SDK is about 10 µs 
 
 ## For Link operators
 
-- **Authentication** is your middleware's job. The SDK has none. See [Mounting in web frameworks](../authoring/go-sdk.md#mounting-in-web-frameworks).
+- **Authentication** is your middleware's job. The SDK has none. See [Web frameworks](../authoring/frameworks.md).
 - **Keep serving old contracts** while users upgrade. A gateway can serve several frozen versions, and it answers `incompatible_contract` for digests it does not serve.
 - **Observe** requests with `gateway.WithObserver`. Each event carries the Link, type, operation, status, outcome code and duration.
 - **Check conformance** with `terralink conformance` against a staging deployment before publishing a new version.

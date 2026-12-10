@@ -26,8 +26,8 @@ Items 1 and 2 are mechanical and need the repository owner: a push, a GPG key an
 | 7 | Independent security review of the provider and the protocol | ❌ Not met | None has been done. |
 | 8 | Signed release on the Terraform Registry, installed from the Registry and smoke-tested | ❌ Not met | Archives, checksums and the manifest are built, installed and applied locally (`scripts/release-smoke.sh`). Blocked on the GPG key and Registry setup. |
 | 9 | SDK and adapter modules tagged; adapters free of `replace` directives | ❌ Not met | Blocked on the first release. |
-| 10 | Documentation for users, Link authors and operators, published | 🟡 Written, not published | The site builds with a dead-link check and versioning. GitHub Pages has not been deployed. External links are not checked. |
-| 11 | Protocol v1 and `terralink.schema/v1` reviewed for stability before 1.0 | ❌ Not met | Both are specified (OpenAPI, JSON Schema, canonical-form vectors) and have conformance suites. Nobody outside the project has reviewed them. |
+| 10 | Documentation for users, Link authors and operators, published | 🟡 Written, not published | The site builds with a dead-link check and versioning, and covers all three audiences: an introduction, task guides, authoring for Go and any language, a reference and project pages. It was reviewed in a browser. GitHub Pages has not been deployed. External links are not checked. |
+| 11 | Protocol v1 and `terralink.schema/v1` reviewed for stability before 1.0 | ❌ Not met | Both are specified (OpenAPI, JSON Schema, canonical-form vectors) and have conformance suites. A second implementation in Python, built from the specification alone, passes them, and the four mismatches it found are fixed. Nobody outside the project has reviewed them. |
 | 12 | At least one real (non-example) Link in production use | ❌ Not met | Only the example Links (Foo, Platform) and the test Link (Ops) exist. |
 
 ## Soak results

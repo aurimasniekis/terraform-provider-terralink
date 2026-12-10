@@ -24,6 +24,15 @@ Nothing has been released yet. The first release will include:
 - `link`, `gateway`, `schema`, `protocol`, `linktest`, `conformance`, `observe` and `docgen` packages, built on the standard library only.
 - fasthttp and Fiber v3 adapters, plus tested mounts for net/http, chi, gorilla/mux, gin and Echo v5.
 
+### Protocol
+
+- Gateways reject request field names that differ only in case, data after the JSON body, and contracts for another Link, including on the handshake.
+- Delete may answer with an empty body or `204`, as the specification says.
+
+### Examples
+
+- Foo Link in Python (standard library only), tested with the conformance suite.
+
 ### Tooling
 
 - `terralink validate`, `diff`, `conformance` and `docs`.

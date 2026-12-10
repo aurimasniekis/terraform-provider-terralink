@@ -1,0 +1,170 @@
+/* Terralink brand: violet (the provider) and teal (the service). */
+:root {
+  --tl-violet: #7c5cff;
+  --tl-teal: #14b8a6;
+
+  --vp-c-brand-1: #6544f0;
+  --vp-c-brand-2: #7c5cff;
+  --vp-c-brand-3: #6544f0;
+  --vp-c-brand-soft: rgba(124, 92, 255, 0.14);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, var(--tl-violet) 20%, var(--tl-teal));
+  --vp-home-hero-image-background-image: linear-gradient(-45deg, rgba(124, 92, 255, 0.45) 40%, rgba(20, 184, 166, 0.45) 60%);
+  --vp-home-hero-image-filter: blur(56px);
+
+  --vp-button-brand-bg: #6544f0;
+  --vp-button-brand-hover-bg: #7c5cff;
+  --vp-button-brand-active-bg: #5636dc;
+}
+
+.dark {
+  --vp-c-brand-1: #a28bff;
+  --vp-c-brand-2: #8f74ff;
+  --vp-c-brand-3: #6544f0;
+  --vp-c-brand-soft: rgba(143, 116, 255, 0.18);
+}
+
+@media (min-width: 640px) {
+  :root { --vp-home-hero-image-filter: blur(72px); }
+}
+
+/* Feature icons: inline SVGs tinted with the brand colour. */
+.VPFeature .icon {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+.VPFeature .icon svg { width: 24px; height: 24px; }
+
+/* ---------- Landing page sections (markdown below the features) ---------- */
+.tl-section { margin: 88px auto 0; max-width: 1152px; }
+.tl-section > h2 {
+  border-top: none;
+  margin: 0 0 8px;
+  padding-top: 0;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.tl-section > .tl-lead {
+  margin: 0 0 28px;
+  max-width: 760px;
+  color: var(--vp-c-text-2);
+  font-size: 17px;
+}
+.tl-eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: linear-gradient(120deg, var(--tl-violet), var(--tl-teal));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tl-grid-2 { display: grid; gap: 20px; grid-template-columns: 1fr; }
+.tl-grid-3 { display: grid; gap: 20px; grid-template-columns: 1fr; }
+@media (min-width: 960px) {
+  .tl-grid-2 { grid-template-columns: 1fr 1fr; }
+  .tl-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+}
+.tl-grid-2 > div, .tl-grid-3 > div { min-width: 0; }
+.tl-grid-2 div[class*='language-'] { margin: 0; }
+
+.tl-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+.tl-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.tl-dot.violet { background: var(--tl-violet); }
+.tl-dot.teal { background: var(--tl-teal); }
+.tl-dot.grey { background: var(--vp-c-text-3); }
+
+.tl-card {
+  height: 100%;
+  padding: 24px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: var(--vp-c-bg-soft);
+}
+.tl-card h3 { margin: 0 0 8px; font-size: 18px; }
+.tl-card p { margin: 0 0 12px; color: var(--vp-c-text-2); font-size: 15px; }
+.tl-card ul { margin: 0; padding-left: 18px; font-size: 15px; }
+.tl-card li + li { margin-top: 4px; }
+.tl-card a.tl-more { display: inline-block; margin-top: 14px; font-weight: 600; text-decoration: none; }
+
+.tl-diagram {
+  padding: 24px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: var(--vp-c-bg-soft);
+}
+.tl-diagram img { width: 100%; height: auto; }
+
+.vp-doc ol.tl-steps { counter-reset: step; list-style: none; padding-left: 0; margin-top: 24px; }
+.tl-steps > li { counter-increment: step; position: relative; padding-left: 44px; margin-top: 14px !important; }
+.tl-steps > li::before {
+  content: counter(step);
+  position: absolute; left: 0; top: 0;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, var(--tl-violet), var(--tl-teal));
+}
+
+.tl-compare table { display: table; width: 100%; }
+.tl-compare th:not(:first-child), .tl-compare td:not(:first-child) { text-align: center; }
+.tl-compare th:nth-child(2), .tl-compare td:nth-child(2) { background: var(--vp-c-brand-soft); }
+
+.tl-cta {
+  margin: 96px auto 0;
+  max-width: 1152px;
+  padding: 40px 32px;
+  border-radius: 16px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(124, 92, 255, 0.18), transparent 60%),
+    radial-gradient(circle at 80% 100%, rgba(20, 184, 166, 0.18), transparent 60%),
+    var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+}
+.tl-cta h2 { border-top: none; margin: 0 0 8px; padding: 0; font-size: 26px; }
+.tl-cta p { margin: 0 auto 20px; max-width: 640px; color: var(--vp-c-text-2); }
+.tl-buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.tl-button {
+  display: inline-block;
+  padding: 0 20px;
+  line-height: 40px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none !important;
+  border: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-1) !important;
+  background: var(--vp-c-bg);
+}
+.tl-button.brand { background: var(--vp-button-brand-bg); border-color: transparent; color: #fff !important; }
+.tl-button.brand:hover { background: var(--vp-button-brand-hover-bg); }
+
+.tl-status {
+  margin: 56px auto 0;
+  max-width: 1152px;
+}
+
+/* Code inside the two-column landing panels: slightly smaller, so typical
+   lines fit without horizontal scrolling. */
+.tl-grid-2 div[class*='language-'] code { font-size: 13px; }
+@media (min-width: 960px) {
+  .tl-plans { grid-template-columns: 1fr; }
+}
+
+.tl-section > h2 + .tl-grid-3, .tl-section > h2 + .tl-grid-2 { margin-top: 28px; }
+.tl-diagram p { margin: 0; }

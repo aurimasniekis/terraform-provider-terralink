@@ -19,87 +19,163 @@ const versionMenu = {
   ],
 }
 
+const adrs = [
+  ['0001-typed-dynamic-types', 'Typed dynamic types'],
+  ['0002-definitions-file', 'Definitions file'],
+  ['0003-terralink-cache', '.terralink.cache'],
+  ['0004-contract-attribute', 'Contract attribute'],
+  ['0005-one-link-per-provider', 'One Link per provider'],
+  ['0006-open-protocol', 'Open protocol'],
+  ['0007-canonical-digest', 'Canonical digest'],
+  ['0008-type-prefix', 'Type prefix'],
+  ['0009-write-retries', 'Write retries'],
+  ['0010-async-and-recovery', 'Async operations and recovery'],
+  ['0011-newer-terraform-features', 'Newer Terraform features'],
+].map(([file, text]) => ({ text: `${file.slice(0, 4)}: ${text}`, link: `/architecture/adr/${file}` }))
+
+const description = 'Terraform support for your service, without writing a provider. Publish a schema, serve a small open HTTP protocol, and get typed Terraform resources through one shared provider.'
+
 export default defineConfig({
   title: 'Terralink',
-  description: 'Ship Terraform support for your service as a Link, without writing a provider.',
+  description,
   base,
   cleanUrls: true,
   lastUpdated: false,
   // Fail the build on dead internal links.
   ignoreDeadLinks: false,
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['meta', { name: 'theme-color', content: '#6544f0' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'Terralink' }],
+    ['meta', { property: 'og:title', content: 'Terralink: Terraform support for your service, without writing a provider' }],
+    ['meta', { property: 'og:description', content: description }],
+    ['meta', { property: 'og:image', content: `${site}og-image.png` }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+  ],
+  markdown: {
+    theme: { light: 'github-light', dark: 'github-dark' },
+  },
   themeConfig: {
+    logo: '/logo.svg',
     nav: [
-      { text: 'Guide', link: '/guide/getting-started' },
-      { text: 'Authoring', link: '/authoring/go-sdk' },
-      { text: 'Reference', link: '/reference/protocol' },
-      { text: 'Architecture', link: '/architecture/' },
+      { text: 'Introduction', link: '/introduction/what-is-terralink', activeMatch: '/introduction/' },
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
+      { text: 'Build a Link', link: '/authoring/', activeMatch: '/authoring/' },
+      {
+        text: 'Reference',
+        activeMatch: '/(reference|links)/',
+        items: [
+          { text: 'Configuration', link: '/guide/configuration' },
+          { text: 'CLI', link: '/reference/cli' },
+          { text: 'Protocol v1', link: '/reference/protocol' },
+          { text: 'Schema format', link: '/authoring/schema' },
+          { text: 'Canonical form and digest', link: '/reference/canonical-json' },
+          {
+            text: 'Machine-readable',
+            items: [
+              { text: 'OpenAPI 3.1', link: `${site}schemas/terralink.openapi.v1.json` },
+              { text: 'JSON Schema', link: `${site}schemas/terralink.schema.v1.json` },
+              { text: 'Canonical test vectors', link: `${site}schemas/canonical-vectors.json` },
+            ],
+          },
+        ],
+      },
+      {
+        text: 'Project',
+        activeMatch: '/(project|architecture|contributing)/',
+        items: [
+          { text: 'Status', link: '/project/status' },
+          { text: 'FAQ', link: '/project/faq' },
+          { text: 'Architecture', link: '/architecture/' },
+          { text: 'Contributing', link: '/contributing/' },
+          { text: 'Changelog', link: `${repo}/blob/main/CHANGELOG.md` },
+        ],
+      },
       versionMenu,
     ],
     sidebar: [
       {
+        text: 'Introduction',
+        items: [
+          { text: 'What is Terralink?', link: '/introduction/what-is-terralink' },
+          { text: 'Why Terralink', link: '/introduction/why' },
+          { text: 'Core concepts', link: '/introduction/concepts' },
+        ],
+      },
+      {
         text: 'Using Terralink',
         items: [
-          { text: 'Getting started', link: '/guide/getting-started' },
+          { text: 'Quick start', link: '/guide/getting-started' },
+          { text: 'Installation', link: '/guide/installation' },
           { text: 'Configuration', link: '/guide/configuration' },
+          { text: 'Multiple Links and servers', link: '/guide/multiple-links' },
+          { text: 'Pinning, caching and upgrades', link: '/guide/contracts' },
+          { text: 'Importing existing objects', link: '/guide/importing' },
           { text: 'Upgrading', link: '/guide/upgrading' },
           { text: 'Running in production', link: '/guide/operations' },
           { text: 'Troubleshooting', link: '/guide/troubleshooting' },
         ],
       },
       {
-        text: 'Authoring Links',
+        text: 'Building Links',
         items: [
+          { text: 'Overview', link: '/authoring/' },
           { text: 'Go SDK', link: '/authoring/go-sdk' },
-          { text: 'Schema reference', link: '/authoring/schema' },
+          { text: 'Any language', link: '/authoring/any-language' },
+          { text: 'Web frameworks', link: '/authoring/frameworks' },
+          { text: 'Schema format', link: '/authoring/schema' },
+          { text: 'Publishing reference docs', link: '/authoring/publishing-docs' },
           { text: 'Evolving a Link', link: '/authoring/evolving' },
           { text: 'Conformance', link: '/authoring/conformance' },
         ],
       },
       {
-        text: 'Example Link reference',
-        collapsed: true,
-        items: [
-          { text: 'Foo Link', link: '/links/foo/' },
-          { text: 'terralink_foo_widget (resource)', link: '/links/foo/resources/widget' },
-          { text: 'terralink_foo_widget (data source)', link: '/links/foo/data-sources/widget' },
-          { text: 'Platform Link', link: '/links/platform/' },
-          { text: 'terralink_platform_service (resource)', link: '/links/platform/resources/service' },
-          { text: 'terralink_platform_service (data source)', link: '/links/platform/data-sources/service' },
-        ],
-      },
-      {
         text: 'Reference',
         items: [
+          { text: 'CLI', link: '/reference/cli' },
           { text: 'Protocol v1', link: '/reference/protocol' },
           { text: 'Canonical form and digest', link: '/reference/canonical-json' },
+          {
+            text: 'Example Links',
+            collapsed: true,
+            items: [
+              { text: 'Foo Link', link: '/links/foo/' },
+              { text: 'terralink_foo_widget (resource)', link: '/links/foo/resources/widget' },
+              { text: 'terralink_foo_widget (data source)', link: '/links/foo/data-sources/widget' },
+              { text: 'Platform Link', link: '/links/platform/' },
+              { text: 'terralink_platform_service (resource)', link: '/links/platform/resources/service' },
+              { text: 'terralink_platform_service (data source)', link: '/links/platform/data-sources/service' },
+            ],
+          },
         ],
-      },
-      {
-        text: 'Contributing',
-        items: [{ text: 'Releasing', link: '/contributing/releasing' }],
       },
       {
         text: 'Architecture',
+        collapsed: true,
         items: [
           { text: 'Overview', link: '/architecture/' },
           { text: 'Threat model', link: '/architecture/threat-model' },
-          { text: 'ADR 0001: Typed dynamic types', link: '/architecture/adr/0001-typed-dynamic-types' },
-          { text: 'ADR 0002: Definitions file', link: '/architecture/adr/0002-definitions-file' },
-          { text: 'ADR 0003: .terralink.cache', link: '/architecture/adr/0003-terralink-cache' },
-          { text: 'ADR 0004: Contract attribute', link: '/architecture/adr/0004-contract-attribute' },
-          { text: 'ADR 0005: One Link per provider', link: '/architecture/adr/0005-one-link-per-provider' },
-          { text: 'ADR 0006: Open protocol', link: '/architecture/adr/0006-open-protocol' },
-          { text: 'ADR 0007: Canonical digest', link: '/architecture/adr/0007-canonical-digest' },
-          { text: 'ADR 0008: Type prefix', link: '/architecture/adr/0008-type-prefix' },
-          { text: 'ADR 0009: Write retries', link: '/architecture/adr/0009-write-retries' },
-          { text: 'ADR 0010: Async operations and recovery', link: '/architecture/adr/0010-async-and-recovery' },
-          { text: 'ADR 0011: Newer Terraform features', link: '/architecture/adr/0011-newer-terraform-features' },
+          { text: 'Decision records', collapsed: true, items: adrs },
+        ],
+      },
+      {
+        text: 'Project',
+        items: [
+          { text: 'Status', link: '/project/status' },
+          { text: 'FAQ', link: '/project/faq' },
+          { text: 'Contributing', link: '/contributing/' },
+          { text: 'Releasing', link: '/contributing/releasing' },
         ],
       },
     ],
+    outline: { level: [2, 3] },
     socialLinks: [{ icon: 'github', link: repo }],
-    editLink: { pattern: `${repo}/edit/main/docs/:path` },
+    editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
     search: { provider: 'local' },
-    footer: { message: 'Released under the MPL-2.0 License. Pre-release software.' },
+    footer: {
+      message: 'Released under the MPL-2.0 License. Pre-release software: see the project status.',
+      copyright: 'Copyright © 2026 Aurimas Niekis',
+    },
   },
 })

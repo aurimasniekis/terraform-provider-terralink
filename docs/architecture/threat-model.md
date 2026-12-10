@@ -49,7 +49,7 @@ Terraform core and the local machine are trusted. Terralink does not defend agai
 
 ## Out of scope: the service's job
 
-- **Authentication and authorization.** The SDK has none by design. Services put their own middleware in front of the handler. See the [framework mounts](../authoring/go-sdk.md).
+- **Authentication and authorization.** The SDK has none by design. Services put their own middleware in front of the handler. See [Web frameworks](../authoring/frameworks.md).
 - **Rate limiting and abuse protection** on gateways. The SDK provides `link.RateLimited`, and the provider honours `Retry-After` up to 60s.
 - **Audit logging.** The SDK offers observer hooks. The request context carries the original HTTP request for the service's own logging.
 

@@ -4,6 +4,7 @@
 
 - Go 1.26+ (see `go.mod`)
 - Terraform 1.6+ for acceptance tests
+- Python 3.9+ (optional) for the Python Link tests
 - Node 24 and pnpm 10 for the docs site
 
 The repository has two Go modules joined by `go.work`:

@@ -1,4 +1,4 @@
-# Getting started
+# Quick start
 
 This walkthrough runs Foo Link, the reference Link, locally and manages a widget with Terraform. It takes about five minutes.
 
@@ -90,6 +90,8 @@ Then:
 
 ## Next steps
 
-- Pin the digest in `terralink.hcl` and commit `.terralink.cache`. See [Configuration](./configuration.md).
-- See the [Foo Link example](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/examples/foo-link) for static definitions, a custom `tl_` prefix and two servers through aliases.
-- To publish your own service as a Link, see [Authoring a Link](../authoring/go-sdk.md).
+- **Make it reproducible:** pin the digest in `terralink.hcl` and commit `.terralink.cache`. See [Pinning, caching and upgrades](./contracts.md).
+- **Use more than one server or Link:** see [Multiple Links and servers](./multiple-links.md). The [Foo Link example](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/examples/foo-link) also shows static definitions, a custom `tl_` prefix and two servers.
+- **Bring in existing objects:** see [Importing existing objects](./importing.md).
+- **Understand the model:** see [Core concepts](../introduction/concepts.md).
+- **Offer your own service as a Link:** see [Building a Link](../authoring/index.md).

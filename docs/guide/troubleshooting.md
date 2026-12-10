@@ -51,6 +51,10 @@ The connection failed after the create request was sent. The object may exist. T
 
 Terraform cannot read state for a resource type that no longer exists. Ask the Link owner to restore it as a `removed` tombstone, which allows destroy, or pin the previous contract until the resources are migrated with `moved` blocks or `terraform state rm`.
 
+## Generated configuration says `provider = terralink`
+
+`terraform plan -generate-config-out` names the provider by its type, `terralink`, even when your [prefix](../introduction/concepts.md#type-prefix) and `required_providers` local name are something else, such as `tl`. The next run then fails, typically with *Inconsistent dependency lock file*. Delete the `provider` line from the generated block, or set it to your local name or alias. See [Importing](./importing.md).
+
 ## Logs
 
 Run with `TF_LOG=INFO` or `TF_LOG_PROVIDER=DEBUG`. Terralink logs:

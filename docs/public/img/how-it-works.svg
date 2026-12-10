@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 44 1000 330" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="t">How Terralink works</title>
+  <desc id="d">Terraform talks to the shared terralink provider over the plugin protocol. The provider reads terralink.hcl, resolves each Link definition once (pinned and cached in .terralink.cache), freezes it, and then sends resource calls over HTTP and JSON, with the contract digest, to the service's Link gateway.</desc>
+  <defs>
+    <linearGradient id="prov" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#5b3fd9"/>
+    </linearGradient>
+    <linearGradient id="svc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0d8f82"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8a8f98"/>
+    </marker>
+  </defs>
+
+  <!-- Terraform -->
+  <rect x="20" y="60" width="200" height="190" rx="16" fill="#3f4451"/>
+  <text x="120" y="102" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">Terraform</text>
+  <text x="120" y="136" text-anchor="middle" fill="#e6e7ea" font-size="13">plan · apply · import</text>
+  <text x="120" y="160" text-anchor="middle" fill="#e6e7ea" font-size="13">drift detection</text>
+  <text x="120" y="184" text-anchor="middle" fill="#e6e7ea" font-size="13">editor hover docs</text>
+  <rect x="44" y="204" width="152" height="28" rx="6" fill="#2b2f38"/>
+  <text x="120" y="223" text-anchor="middle" fill="#c9b8ff" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">tl_foo_widget.api</text>
+
+  <!-- Provider -->
+  <rect x="380" y="60" width="240" height="190" rx="16" fill="url(#prov)"/>
+  <text x="500" y="102" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">terralink provider</text>
+  <text x="500" y="136" text-anchor="middle" fill="#f1edff" font-size="13">one shared provider</text>
+  <text x="500" y="160" text-anchor="middle" fill="#f1edff" font-size="13">freezes each Link's contract</text>
+  <text x="500" y="184" text-anchor="middle" fill="#f1edff" font-size="13">before Terraform sees a schema</text>
+  <text x="500" y="222" text-anchor="middle" fill="#f1edff" font-size="13">typed resources &amp; data sources</text>
+
+  <!-- Service -->
+  <rect x="780" y="60" width="200" height="190" rx="16" fill="url(#svc)"/>
+  <text x="880" y="102" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">Your service</text>
+  <text x="880" y="136" text-anchor="middle" fill="#e8fbf8" font-size="13">Link gateway</text>
+  <text x="880" y="160" text-anchor="middle" fill="#e8fbf8" font-size="13">Go SDK or any language</text>
+  <text x="880" y="184" text-anchor="middle" fill="#e8fbf8" font-size="13">your auth, your storage</text>
+  <text x="880" y="222" text-anchor="middle" fill="#e8fbf8" font-size="13">schema + handlers</text>
+
+  <!-- Terraform <-> provider -->
+  <line x1="226" y1="155" x2="372" y2="155" stroke="#8a8f98" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="300" y="135" text-anchor="middle" fill="#8a8f98" font-size="12.5">plugin protocol</text>
+  <text x="300" y="180" text-anchor="middle" fill="#8a8f98" font-size="12.5">(gRPC)</text>
+
+  <!-- Definitions: service -> provider -->
+  <line x1="774" y1="110" x2="628" y2="110" stroke="#14b8a6" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+  <text x="700" y="88" text-anchor="middle" fill="#8a8f98" font-size="12.5" font-weight="600">① definitions</text>
+  <text x="700" y="130" text-anchor="middle" fill="#8a8f98" font-size="12">once · pinned · cached</text>
+
+  <!-- Runtime calls: provider -> service -->
+  <line x1="626" y1="200" x2="772" y2="200" stroke="#7c5cff" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="700" y="180" text-anchor="middle" fill="#8a8f98" font-size="12.5" font-weight="600">② resource calls</text>
+  <text x="700" y="222" text-anchor="middle" fill="#8a8f98" font-size="12">HTTP+JSON + digest</text>
+
+  <!-- Files -->
+  <line x1="500" y1="254" x2="500" y2="292" stroke="#8a8f98" stroke-width="2" stroke-dasharray="4 4"/>
+  <rect x="360" y="296" width="126" height="36" rx="8" fill="none" stroke="#8a8f98" stroke-width="1.5"/>
+  <text x="423" y="319" text-anchor="middle" fill="#8a8f98" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">terralink.hcl</text>
+  <rect x="496" y="296" width="146" height="36" rx="8" fill="none" stroke="#8a8f98" stroke-width="1.5"/>
+  <text x="569" y="319" text-anchor="middle" fill="#8a8f98" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">.terralink.cache</text>
+  <text x="501" y="360" text-anchor="middle" fill="#8a8f98" font-size="12">committed with your Terraform code</text>
+</svg>
