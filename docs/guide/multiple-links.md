@@ -1,6 +1,6 @@
 # Multiple Links and servers
 
-One project often needs several Links, or one Link in several places: a regional deployment, a staging and a production server, or two tenants. Terralink handles both with ordinary Terraform provider aliases.
+One project often needs several Links, or one Link in several places: a regional deployment, a staging and a production server, or two tenants. TerraLink handles both with ordinary Terraform provider aliases.
 
 **Rule:** each provider configuration serves exactly **one** Link, at one endpoint, with one set of credentials.
 
@@ -55,7 +55,7 @@ resource "tl_platform_service" "checkout" {
 }
 ```
 
-Each Link authenticates in its own way. Terralink just sends the headers you give each provider configuration.
+Each Link authenticates in its own way. TerraLink just sends the headers you give each provider configuration.
 
 ::: tip When `link` can be omitted
 If `terralink.hcl` declares exactly one Link, `link` may be left out and every provider configuration serves that Link. With several Links, `link` is required. A configuration without it fails with *Missing link* and lists the declared Links.

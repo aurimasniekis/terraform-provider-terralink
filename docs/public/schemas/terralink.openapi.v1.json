@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Terralink protocol",
+    "title": "TerraLink protocol",
     "version": "1",
-    "summary": "Protocol v1 between the Terralink Terraform provider and Link gateways.",
+    "summary": "Protocol v1 between the TerraLink Terraform provider and Link gateways.",
     "description": "Paths are relative to the gateway endpoint configured in the provider block. Authentication is defined by each gateway; the provider forwards the headers configured in its provider block. See https://aurimasniekis.github.io/terraform-provider-terralink/reference/protocol for semantics (retries, idempotency, consistency rules).",
     "license": {
       "name": "MPL-2.0",

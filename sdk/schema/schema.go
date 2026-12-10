@@ -1,4 +1,4 @@
-// Package schema defines the Terralink Link definition format
+// Package schema defines the TerraLink Link definition format
 // ("terralink.schema/v1"): the declarative, versioned document a Link
 // publishes to describe its Terraform resources and data sources.
 //
@@ -45,7 +45,7 @@ type LinkInfo struct {
 	// Support describes where users get help.
 	Support *Support `json:"support,omitempty"`
 	// AuthNotesMD explains, in Markdown, how a Terraform user obtains the
-	// credentials to put in the provider block "headers". Terralink itself
+	// credentials to put in the provider block "headers". TerraLink itself
 	// never interprets authentication.
 	AuthNotesMD string `json:"auth_notes_md,omitempty"`
 	// RuntimeHint is an informational suggestion of the runtime endpoint.

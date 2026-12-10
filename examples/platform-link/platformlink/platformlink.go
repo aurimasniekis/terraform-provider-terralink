@@ -1,4 +1,4 @@
-// Package platformlink is Platform Link, the advanced Terralink reference
+// Package platformlink is Platform Link, the advanced TerraLink reference
 // Link. Where Foo Link is minimal, Platform Link exercises the full schema
 // surface: nested attributes in every nesting mode, lists, sets, maps,
 // objects, arbitrary-precision numbers, defaults of every kind, sensitive
@@ -102,7 +102,7 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// private is the opaque per-object data Terralink stores for the Link.
+// private is the opaque per-object data TerraLink stores for the Link.
 type private struct {
 	Revision int `json:"revision"`
 }

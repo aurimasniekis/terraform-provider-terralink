@@ -41,7 +41,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
-// ContractAttribute is the computed attribute Terralink adds to every
+// ContractAttribute is the computed attribute TerraLink adds to every
 // resource. It records the contract digest the instance was last written
 // with. Because Terraform re-plans during apply and requires the final plan
 // to match a saved plan, a contract change between plan and apply surfaces
@@ -49,7 +49,7 @@ import (
 // silently.
 const ContractAttribute = "terralink_contract"
 
-const contractDescription = "Contract digest of the Link definition this instance was last created, updated or imported with. Managed by Terralink."
+const contractDescription = "Contract digest of the Link definition this instance was last created, updated or imported with. Managed by TerraLink."
 
 // buildResourceSchema converts a Link resource definition into a framework
 // schema. It runs once per process while the provider is constructed.
@@ -103,7 +103,7 @@ func typeDocs(linkName string, d *schema.Docs) (string, string) {
 	if md == "" {
 		md = desc
 	}
-	suffix := " Provided by " + linkName + " through Terralink."
+	suffix := " Provided by " + linkName + " through TerraLink."
 	if desc == "" {
 		desc = strings.TrimSpace(suffix)
 	} else {

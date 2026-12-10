@@ -97,7 +97,7 @@ resource "tl_foo_widget" "a" {
 		}
 	}
 	if len(providerLines) < 10 || !strings.Contains(strings.Join(providerLines, "\n"), "terralink_contract") {
-		t.Fatalf("Terralink's own log lines were not captured (%d provider lines)", len(providerLines))
+		t.Fatalf("TerraLink's own log lines were not captured (%d provider lines)", len(providerLines))
 	}
 	state, _ := os.ReadFile(filepath.Join(w.dir, "terraform.tfstate"))
 	cacheFile, _ := os.ReadFile(filepath.Join(w.dir, ".terralink.cache"))
@@ -114,7 +114,7 @@ resource "tl_foo_widget" "a" {
 			}
 		}
 	}
-	// Terraform core's own TRACE log is outside Terralink's control; report
+	// Terraform core's own TRACE log is outside TerraLink's control; report
 	// (not fail) if it records a value, so the docs stay accurate.
 	for name, s := range map[string]string{"runtime token": runtimeToken, "schema token": schemaToken} {
 		if strings.Contains(string(logs), s) {

@@ -1,4 +1,4 @@
-// Package fiberadapter serves a Terralink gateway with Fiber v3.
+// Package fiberadapter serves a TerraLink gateway with Fiber v3.
 //
 //	g := gateway.MustNew(links)
 //	app := fiber.New()

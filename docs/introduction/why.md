@@ -1,17 +1,17 @@
-# Why Terralink
+# Why TerraLink
 
-Terralink exists because there is a gap between two common ways of bringing a service into Terraform:
+TerraLink exists because there is a gap between two common ways of bringing a service into Terraform:
 
 - writing a provider, which works well but is expensive;
 - generic HTTP providers, which are cheap but lose most of what makes Terraform useful.
 
-This page compares the options honestly, including when Terralink is the wrong choice.
+This page compares the options honestly, including when TerraLink is the wrong choice.
 
 ## The options
 
 ### Writing a provider for each service
 
-This is the gold standard, and Terralink copies its user experience on purpose. The costs land on every service team, repeatedly:
+This is the gold standard, and TerraLink copies its user experience on purpose. The costs land on every service team, repeatedly:
 
 - Go and the Terraform plugin framework, including its plan-modifier, unknown-value and state-upgrade rules.
 - A release pipeline: cross-compiled binaries, a GPG signing key, a Registry namespace and listing.
@@ -27,13 +27,13 @@ These let you describe requests in HCL. They are useful for one-off calls, but a
 - replace-on-change, import and drift handling configured, if at all, per resource by every user;
 - nothing that ties a plan to the API version it was made against.
 
-### Terralink
+### TerraLink
 
 The service describes its resources **once**, as data, and serves a small protocol. The shared provider turns that description into typed resources. The service team writes a schema and handlers in the language and framework it already uses. Terraform users get the experience of a dedicated provider.
 
 ## Side by side
 
-| | Terralink | Your own provider | Generic HTTP/REST provider |
+| | TerraLink | Your own provider | Generic HTTP/REST provider |
 |---|---|---|---|
 | Typed attributes, readable plan diffs | ✅ | ✅ | ⚠️ Usually JSON bodies |
 | Plan-time validation and defaults | ✅ From the schema | ✅ Hand-written | ❌ Usually none |
@@ -46,7 +46,7 @@ The service describes its resources **once**, as data, and serves a small protoc
 | Signing keys and Registry listings to maintain | One, shared | One per service | One, shared |
 | Maturity | ⚠️ Pre-release | Proven | Varies |
 
-## When Terralink is the right choice
+## When TerraLink is the right choice
 
 - You run **several internal services** and want each to offer Terraform support without a provider team per service.
 - Your service's API **changes often**, and a provider release for each change is the bottleneck.
@@ -56,13 +56,13 @@ The service describes its resources **once**, as data, and serves a small protoc
 ## When it isn't
 
 - **You already have a well-maintained provider.** There is no reason to replace it.
-- **You need behaviour the schema cannot express**, such as cross-attribute plan logic or custom diff suppression. Terralink covers the common cases (validators, defaults, replace-on-change, stable computed values, write-only values, migrations), deliberately and declaratively. A hand-written provider can do anything.
-- **You need it in production today, with a support guarantee.** Terralink has not had its first release yet. See the [project status](../project/status.md).
-- **You use OpenTofu.** It may work, since Terralink uses the standard plugin protocol, but it is not tested.
+- **You need behaviour the schema cannot express**, such as cross-attribute plan logic or custom diff suppression. TerraLink covers the common cases (validators, defaults, replace-on-change, stable computed values, write-only values, migrations), deliberately and declaratively. A hand-written provider can do anything.
+- **You need it in production today, with a support guarantee.** TerraLink has not had its first release yet. See the [project status](../project/status.md).
+- **You use OpenTofu.** It may work, since TerraLink uses the standard plugin protocol, but it is not tested.
 
 ## What it costs
 
-Terralink moves cost around rather than removing it:
+TerraLink moves cost around rather than removing it:
 
 - **Service teams** still design a schema, implement create, read, update and delete correctly, and keep the contract compatible. The [authoring guide](../authoring/index.md), [`terralink diff`](../reference/cli.md#terralink-diff) and the [conformance runner](../authoring/conformance.md) help, but the design work remains.
 - **Terraform users** maintain a small `terralink.hcl` and commit a `.terralink.cache` file, and adopt new Link versions deliberately, much like a lock file.

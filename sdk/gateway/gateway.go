@@ -1,4 +1,4 @@
-// Package gateway serves frozen Links over the Terralink runtime protocol.
+// Package gateway serves frozen Links over the TerraLink runtime protocol.
 //
 // Gateway is framework-neutral. It implements http.Handler, which plugs
 // directly into net/http, chi, gorilla/mux, gin (gin.WrapH), echo
@@ -495,7 +495,7 @@ var resourceOps = map[string]bool{
 }
 
 func notFound(detail string) Response {
-	return errorResponse(http.StatusNotFound, protocol.CodeUnsupported, "Not a Terralink route", detail, 0)
+	return errorResponse(http.StatusNotFound, protocol.CodeUnsupported, "Not a TerraLink route", detail, 0)
 }
 
 func methodNotAllowed(allow string) Response {

@@ -1,6 +1,6 @@
 # Core concepts
 
-Terralink adds a small number of ideas to Terraform. Each section below explains one, and links to where it is specified in full.
+TerraLink adds a small number of ideas to Terraform. Each section below explains one, and links to where it is specified in full.
 
 ## Link
 
@@ -19,13 +19,13 @@ Links are named after their service: *Foo Link*, *Platform Link*, *DNS Link*. In
 
 A Link's **contract** is its exact definition document. It is identified by its **digest**: `sha256:` followed by the SHA-256 of the document's [canonical form](../reference/canonical-json.md) (RFC 8785 JSON canonicalization).
 
-- **Any** change to the document is a new contract with a new digest, including a documentation change. The Link's `version` field is for humans; the digest is what Terralink checks.
+- **Any** change to the document is a new contract with a new digest, including a documentation change. The Link's `version` field is for humans; the digest is what TerraLink checks.
 - The same document produces the same digest in every language. The canonical form is specified, and test vectors are published.
 - A gateway can serve several contracts at once, so projects can upgrade at their own pace.
 
 ## Frozen snapshot
 
-When Terraform starts the provider, and **before** it asks for any schema, Terralink builds a **snapshot**:
+When Terraform starts the provider, and **before** it asks for any schema, TerraLink builds a **snapshot**:
 
 1. It reads `terralink.hcl`.
 2. For each Link, it takes the definition from `.terralink.cache` if possible, and otherwise from its source.
@@ -110,9 +110,9 @@ Terraform re-plans when you apply. If the definitions changed between `terraform
 
 ## Gateway responsibilities
 
-Terralink deliberately leaves these to the service:
+TerraLink deliberately leaves these to the service:
 
-- **Authentication and authorization.** Terralink sends the configured headers and never interprets them.
+- **Authentication and authorization.** TerraLink sends the configured headers and never interprets them.
 - **Business rules and storage.** These live in the handlers.
 - **Returning configured values unchanged.** If a gateway changes a value the user set, the provider reports an error instead of letting state drift.
 

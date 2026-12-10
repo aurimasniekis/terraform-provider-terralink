@@ -1,6 +1,6 @@
 # Architecture
 
-Terralink lets a service ship Terraform support as a **Link** without writing or releasing a Terraform provider. A Link publishes a declarative schema and implements an HTTP protocol. A single shared provider, `terralink`, turns Link schemas into ordinary typed Terraform resources and data sources.
+TerraLink lets a service ship Terraform support as a **Link** without writing or releasing a Terraform provider. A Link publishes a declarative schema and implements an HTTP protocol. A single shared provider, `terralink`, turns Link schemas into ordinary typed Terraform resources and data sources.
 
 This page is the design overview. The individual decisions, with the alternatives that were rejected, are recorded as [ADRs](#decision-records).
 
@@ -17,7 +17,7 @@ This page is the design overview. The individual decisions, with the alternative
 **Non-goals**
 
 - Changing schemas at runtime, hot-reloading them, or adapting automatically to a gateway that serves something else.
-- A Terralink control plane, registry, or hosted service.
+- A TerraLink control plane, registry, or hosted service.
 - A CLI that users must run before Terraform. Everything happens inside normal `terraform` commands.
 
 ## Components
@@ -86,7 +86,7 @@ The computed `terralink_contract` attribute uses Terraform core's own consistenc
 | Computed attribute as contract guard | Works. Terraform reports an inconsistent final plan that shows both values. |
 | Custom prefix (`tl`) | Works for plan, apply, import and `providers schema -json`. |
 | Prefix mismatch with `required_providers` | Terraform reports "Invalid resource type" before contacting the provider, so the provider cannot add guidance. The mismatch is documented in troubleshooting. |
-| `moved` across prefixes | Calls `MoveState`. Terralink supports it when the address and schema version match. |
+| `moved` across prefixes | Calls `MoveState`. TerraLink supports it when the address and schema version match. |
 | State upgrade | `UpgradeState` with runtime-built schema versions works. |
 | State for a type that no longer exists | A hard Terraform error. Links mark types as `removed` (tombstones) instead of deleting them. |
 

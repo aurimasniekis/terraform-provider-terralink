@@ -67,4 +67,4 @@ func TestConformance(t *testing.T) {
 }
 ```
 
-Terralink's own tests use it too. They run it against the Foo and Platform reference gateways, against every framework mount in `sdk/adapters`, against a test Link with asynchronous, natural-key and eventually consistent types, and against deliberately broken gateways, to prove that it catches them.
+TerraLink's own tests use it too. They run it against the Foo and Platform reference gateways, against every framework mount in `sdk/adapters`, against a test Link with asynchronous, natural-key and eventually consistent types, and against deliberately broken gateways, to prove that it catches them.

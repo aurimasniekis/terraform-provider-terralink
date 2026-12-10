@@ -1,8 +1,8 @@
 # Troubleshooting
 
-Every Terralink error names the Link, its version and contract digest, and a request ID for gateway errors. Give these to the Link owner when reporting a problem.
+Every TerraLink error names the Link, its version and contract digest, and a request ID for gateway errors. Give these to the Link owner when reporting a problem.
 
-## "Failed to load plugin schemas … Terralink could not load Link definitions"
+## "Failed to load plugin schemas … TerraLink could not load Link definitions"
 
 The provider could not build its snapshot, so it exposes **no** Link types. It never exposes a partial set. The message explains the cause. Common causes:
 
@@ -30,7 +30,7 @@ Terraform reports this before it contacts the provider. Check that:
 
 ## "Cannot use Foo Link at …: incompatible Link contract"
 
-The gateway at `endpoint` does not serve the contract your project uses. Terralink never adopts a different schema at runtime. Either:
+The gateway at `endpoint` does not serve the contract your project uses. TerraLink never adopts a different schema at runtime. Either:
 
 - ask the Link owner to keep serving your contract (gateways can serve several), or
 - adopt the new definitions explicitly: update the `digest` pin or run with `TERRALINK_REFRESH=<link>`, review the plan, and commit the updated `.terralink.cache`.
@@ -45,7 +45,7 @@ Each provider configuration serves one Link. Add an alias with the right `link` 
 
 ## "Create outcome unknown for …"
 
-The connection failed after the create request was sent. The object may exist. Terralink does not retry such creates unless the Link supports idempotency keys, because a retry could create a duplicate. Check the service, then either `terraform import` the object or run `apply` again.
+The connection failed after the create request was sent. The object may exist. TerraLink does not retry such creates unless the Link supports idempotency keys, because a retry could create a duplicate. Check the service, then either `terraform import` the object or run `apply` again.
 
 ## A Link type disappeared and Terraform fails reading state
 
@@ -57,7 +57,7 @@ Terraform cannot read state for a resource type that no longer exists. Ask the L
 
 ## Logs
 
-Run with `TF_LOG=INFO` or `TF_LOG_PROVIDER=DEBUG`. Terralink logs:
+Run with `TF_LOG=INFO` or `TF_LOG_PROVIDER=DEBUG`. TerraLink logs:
 
 - each frozen Link with its version, digest and origin (`file`, `cache` or `fetched`);
 - each provider configuration's Link, contract and endpoint.

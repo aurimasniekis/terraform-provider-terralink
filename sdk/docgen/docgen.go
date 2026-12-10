@@ -19,7 +19,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
-// DefaultPrefix is the type prefix Terralink uses when terralink.hcl sets
+// DefaultPrefix is the type prefix TerraLink uses when terralink.hcl sets
 // none. Examples in definitions are written with it.
 const DefaultPrefix = "tl"
 
@@ -187,7 +187,7 @@ func (r renderer) resource(id string, res *schema.Resource) []byte {
 	r.header(&b, id, "Resource", res.Docs, res.Deprecation)
 	b.WriteString("## Schema\n\n")
 	forceNew := !res.Lifecycle.Update
-	extra := map[string]string{ContractAttribute: "(String) Contract digest of the Link definition this instance was last created, updated or imported with. Added and managed by Terralink."}
+	extra := map[string]string{ContractAttribute: "(String) Contract digest of the Link definition this instance was last created, updated or imported with. Added and managed by TerraLink."}
 	r.attributes(&b, "", res.Attributes, forceNew, extra)
 
 	r.behaviour(&b, res)

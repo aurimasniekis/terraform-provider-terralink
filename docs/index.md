@@ -1,21 +1,21 @@
 ---
 layout: home
-title: Terralink
+title: TerraLink
 titleTemplate: Terraform support for your service, without writing a provider
 
 hero:
-  name: Terralink
+  name: TerraLink
   text: Terraform support for your service, without writing a provider
   tagline: Describe your resources once, serve a small open HTTP protocol, and your users get real, typed Terraform resources through one shared provider.
   image:
     src: /logo.svg
-    alt: Terralink
+    alt: TerraLink
   actions:
     - theme: brand
       text: Get started
       link: /guide/getting-started
     - theme: alt
-      text: What is Terralink?
+      text: What is TerraLink?
       link: /introduction/what-is-terralink
     - theme: alt
       text: Build a Link
@@ -60,7 +60,7 @@ features:
 
 ## Your service describes it. Terraform users just write HCL.
 
-<p class="tl-lead">A Link is a schema plus a handful of HTTP handlers. Terralink turns the schema into Terraform resources, so changing what your service offers is a deploy of your service, not a release of a provider.</p>
+<p class="tl-lead">A Link is a schema plus a handful of HTTP handlers. TerraLink turns the schema into Terraform resources, so changing what your service offers is a deploy of your service, not a release of a provider.</p>
 
 <div class="tl-grid-2">
 <div>
@@ -261,9 +261,9 @@ Attribute size value must be between 1 and 100, got: 500
 
 ## Why not write a provider, or use a generic REST provider?
 
-<p class="tl-lead">Writing a provider gives the best experience but costs a team Go, the plugin framework and a release process for every change. Generic HTTP providers avoid that cost but usually give up typed plans. Terralink aims for the first experience at closer to the second cost.</p>
+<p class="tl-lead">Writing a provider gives the best experience but costs a team Go, the plugin framework and a release process for every change. Generic HTTP providers avoid that cost but usually give up typed plans. TerraLink aims for the first experience at closer to the second cost.</p>
 
-| | Terralink | Your own provider | Generic HTTP/REST provider |
+| | TerraLink | Your own provider | Generic HTTP/REST provider |
 |---|---|---|---|
 | Typed attributes and readable plan diffs | Yes | Yes | Usually JSON bodies |
 | Replace-on-change, validation, import | From the schema | Hand-written | Varies |
@@ -293,7 +293,7 @@ Attribute size value must be between 1 and 100, got: 500
 <div class="tl-status">
 
 ::: warning Pre-release
-Terralink has not had its first release yet and is **not production-ready**. The [project status](/project/status) page lists what is verified, what is still open, and what would change that.
+TerraLink has not had its first release yet and is **not production-ready**. The [project status](/project/status) page lists what is verified, what is still open, and what would change that.
 :::
 
 </div>

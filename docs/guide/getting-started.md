@@ -32,7 +32,7 @@ export TF_CLI_CONFIG_FILE="$PWD/bin/terraformrc"
 FOO_API_TOKEN=dev-token go run ./examples/foo-link/cmd/foo-gateway
 ```
 
-The gateway listens on `127.0.0.1:8080` and requires `Authorization: Bearer dev-token` for lifecycle calls. That check is the gateway's own middleware; Terralink has no authentication of its own.
+The gateway listens on `127.0.0.1:8080` and requires `Authorization: Bearer dev-token` for lifecycle calls. That check is the gateway's own middleware; TerraLink has no authentication of its own.
 
 ## 3. Declare the definitions
 
@@ -80,7 +80,7 @@ export TF_VAR_foo_api_token=dev-token
 terraform apply
 ```
 
-The plan shows a typed resource: `id`, `created_at` and `token` are known after apply, `size` takes its default of `1`, and `terralink_contract` shows the Foo Link contract digest. Terralink also warns that the Link is not pinned and shows the digest to pin.
+The plan shows a typed resource: `id`, `created_at` and `token` are known after apply, `size` takes its default of `1`, and `terralink_contract` shows the Foo Link contract digest. TerraLink also warns that the Link is not pinned and shows the digest to pin.
 
 Then:
 

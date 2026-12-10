@@ -4,7 +4,7 @@
 
 ## Context
 
-Terraform 1.11 added write-only attributes: values that live in configuration and never reach plan or state. Terraform 1.12 added resource identity and import by identity. Terralink supports Terraform 1.6 and later, so these features must not break older versions. They also must not let a Link rely on behaviour that older Terraform silently lacks.
+Terraform 1.11 added write-only attributes: values that live in configuration and never reach plan or state. Terraform 1.12 added resource identity and import by identity. TerraLink supports Terraform 1.6 and later, so these features must not break older versions. They also must not let a Link rely on behaviour that older Terraform silently lacks.
 
 ## Decision
 

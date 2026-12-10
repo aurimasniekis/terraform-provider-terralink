@@ -45,7 +45,7 @@ resource "tl_platform_service" "web" {
 - `api_key` (String) API key generated for the service. Sensitive: hidden in plan output, but stored in state.
 - `id` (String) Service ID.
 - `status` (Object) Runtime status reported by the platform.
-- `terralink_contract` (String) Contract digest of the Link definition this instance was last created, updated or imported with. Added and managed by Terralink.
+- `terralink_contract` (String) Contract digest of the Link definition this instance was last created, updated or imported with. Added and managed by TerraLink.
 
 <a id="nested-container"></a>
 ### Nested schema for `container`

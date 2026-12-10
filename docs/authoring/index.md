@@ -58,7 +58,7 @@ It mounts in net/http, chi, gorilla/mux, gin, Echo, fasthttp and Fiber.
 
 - **The definition is the contract.** Any change, including a documentation fix, produces a new digest. Users adopt new contracts deliberately, so serve the previous ones until they have.
 - **Never change a known planned value.** If the user set `name = "api"`, the returned state must say `"api"`. Only attributes Terraform reported as unknown may be filled in. The provider reports anything else as a gateway bug.
-- **Authentication is yours.** Terralink forwards the headers users configure and never interprets them.
+- **Authentication is yours.** TerraLink forwards the headers users configure and never interprets them.
 - **Make writes safe to retry.** Declare `idempotent_create` and honour `Idempotency-Key`, or declare a `natural_key`. Otherwise a create whose response was lost cannot be retried safely. See [ADR 0009](../architecture/adr/0009-write-retries.md).
 - **Never delete a type users may have in state.** Mark it `removed` first. Terraform cannot read state for a type that no longer exists.
 

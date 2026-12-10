@@ -1,4 +1,4 @@
-// Package conformance is a black-box test suite for Terralink gateways.
+// Package conformance is a black-box test suite for TerraLink gateways.
 // It speaks protocol v1 over HTTP with no knowledge of the implementation,
 // so it verifies gateways written in any language.
 package conformance

@@ -77,7 +77,7 @@ Import by identity reads the object with a prior state that holds only the ident
 ]
 ```
 
-Terraform calls the provider to upgrade old state. Terralink applies every migration from the state's version up to the current one, in order, and then validates the result against the current schema.
+Terraform calls the provider to upgrade old state. TerraLink applies every migration from the state's version up to the current one, in order, and then validates the result against the current schema.
 
 ## Data sources
 

@@ -11,7 +11,7 @@ _Assessed 2026-12-10, at the commit that adds this file._
 3. No independent security review has been done.
 4. No real service has run a Link in production.
 
-Items 1 and 2 are mechanical and need the repository owner: a push, a GPG key and the Registry setup. Items 3 and 4 need people outside this project. Until all GA criteria below are met, Terralink should be used for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+Items 1 and 2 are mechanical and need the repository owner: a push, a GPG key and the Registry setup. Items 3 and 4 need people outside this project. Until all GA criteria below are met, TerraLink should be used for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 
 ## GA criteria
 
@@ -44,7 +44,7 @@ Each cycle applies 5–20 widgets with a changed tag, so every existing widget i
 These are by design, and documented:
 
 - A Link type removed while state still references it is a hard Terraform error. Mitigations are tombstones (`removed`) and the upgrading guide.
-- A prefix that does not match the `required_providers` local name is reported by Terraform before the provider runs, so Terralink cannot improve that message.
+- A prefix that does not match the `required_providers` local name is reported by Terraform before the provider runs, so TerraLink cannot improve that message.
 - `sensitive` values are stored in state, as in every provider. Use `write_only` (Terraform 1.11 and later) where the service allows it.
 - Behind an HTTP proxy, the SSRF guard cannot see the destination address.
 - OpenTofu is untested.

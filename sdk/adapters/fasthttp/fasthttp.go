@@ -1,4 +1,4 @@
-// Package fasthttpadapter serves a Terralink gateway with fasthttp.
+// Package fasthttpadapter serves a TerraLink gateway with fasthttp.
 //
 //	g := gateway.MustNew(links)
 //	fasthttp.ListenAndServe(":8080", fasthttpadapter.Handler(g))

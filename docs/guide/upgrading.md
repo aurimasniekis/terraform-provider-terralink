@@ -1,6 +1,6 @@
 # Upgrading
 
-There are two independent things to upgrade: the **Terralink provider**, which is versioned in `required_providers`, and each **Link contract**, which is pinned in `.terralink.cache` or by a `digest`.
+There are two independent things to upgrade: the **TerraLink provider**, which is versioned in `required_providers`, and each **Link contract**, which is pinned in `.terralink.cache` or by a `digest`.
 
 ## Adopting a new Link version
 

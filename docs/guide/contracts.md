@@ -4,7 +4,7 @@ A Link's definition can come from the network, but your plans must not change be
 
 The [core concepts](../introduction/concepts.md) explain the terms used here: *contract*, *digest*, *snapshot*.
 
-## First run: Terralink records what it saw
+## First run: TerraLink records what it saw
 
 Suppose `terralink.hcl` declares Foo Link without a pin:
 
@@ -17,7 +17,7 @@ link "foo" {
 On the first `terraform plan`, the provider fetches the definition, validates it, freezes it and records it in `.terralink.cache`. Because nothing pinned it, Terraform shows a warning with the digest it observed:
 
 ```text
-Warning: Terralink: Link "foo" is not pinned
+Warning: TerraLink: Link "foo" is not pinned
 
 Link "foo" is not pinned. Fetched version 1.0.0 with digest
 sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532 from

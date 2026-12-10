@@ -1,4 +1,4 @@
-// Package link is the core of the Terralink Go SDK: it registers a Link's
+// Package link is the core of the TerraLink Go SDK: it registers a Link's
 // resource and data source definitions together with their handlers, and
 // freezes them into an immutable contract.
 //

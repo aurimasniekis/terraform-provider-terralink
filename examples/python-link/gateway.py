@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Foo Link over Terralink protocol v1, in one standard-library Python file.
+"""Foo Link over TerraLink protocol v1, in one standard-library Python file.
 
 This is a reference, not production code: widgets live in memory and are
 lost when the process stops, and the tokens are static. It exists to show
@@ -345,7 +345,7 @@ class Gateway:
                     "contracts": [{"version": self.contract["version"], "digest": self.digest}]}
             return 200, {"protocols": [PROTOCOL], "links": {self.contract["link"]: link}}, {}
         if not path.startswith(BASE):
-            raise ProtocolError("unsupported", "Not a Terralink route", "no route for " + path, status=404)
+            raise ProtocolError("unsupported", "Not a TerraLink route", "no route for " + path, status=404)
         parts = path[len(BASE):].split("/")
         if parts[0] != self.contract["link"]:
             raise ProtocolError("unsupported", 'Link "%s" is not served by this gateway' % parts[0], status=404)
@@ -380,7 +380,7 @@ class Gateway:
             if handler is None or ddef is None:
                 raise ProtocolError("unsupported", 'data source "%s" is not served' % parts[2])
             return 200, handler(check_object(ddef["attributes"], req.get("config"))), {}
-        raise ProtocolError("unsupported", "Not a Terralink route", "no route for " + path, status=404)
+        raise ProtocolError("unsupported", "Not a TerraLink route", "no route for " + path, status=404)
 
     def authorized(self, method, path, header):
         """Authentication is the service's business, not the protocol's."""

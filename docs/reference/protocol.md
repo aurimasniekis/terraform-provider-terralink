@@ -1,6 +1,6 @@
 # Protocol v1
 
-The Terralink protocol is plain HTTP+JSON. Any service, in any language, can implement it. The Go SDK (`sdk/gateway`) is one implementation.
+The TerraLink protocol is plain HTTP+JSON. Any service, in any language, can implement it. The Go SDK (`sdk/gateway`) is one implementation.
 
 A machine-readable description is published as [OpenAPI 3.1](/schemas/terralink.openapi.v1.json). Tests keep it in sync with the reference gateway's routes and wire types. The [conformance suite](../authoring/conformance.md) checks any implementation from the outside.
 
@@ -188,7 +188,7 @@ Routing and transport errors use the same body:
 
 | Situation | Status | Code |
 |---|---|---|
-| Unknown Link, or a path that is not a Terralink route | 404 | `unsupported` |
+| Unknown Link, or a path that is not a TerraLink route | 404 | `unsupported` |
 | Unknown resource or data source type, or an operation the type does not support | 501 | `unsupported` |
 | Wrong HTTP method (with an `Allow` header) | 405 | `unsupported` |
 | Request body over the gateway's limit | 413 | `invalid_argument` |

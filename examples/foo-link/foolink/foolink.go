@@ -1,4 +1,4 @@
-// Package foolink is Foo Link, the introductory Terralink reference Link.
+// Package foolink is Foo Link, the introductory TerraLink reference Link.
 //
 // It manages "widgets": a resource with create, read, update, delete and
 // import; a computed ID and creation time; a sensitive computed token; and a
@@ -29,7 +29,7 @@ const Version = "1.0.0"
 var Regions = []string{"eu-west", "us-east"}
 
 // Widget is the stored representation. Its json tags match the attribute
-// names of the schema, so it can be used directly as Terralink state.
+// names of the schema, so it can be used directly as TerraLink state.
 type Widget struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aurimasniekis.github.io/terraform-provider-terralink/schemas/terralink.schema.v1.json",
-  "title": "Terralink Link definition (terralink.schema/v1)",
-  "description": "Structural schema for Terralink Link definitions. Semantic rules (attribute flag combinations, default types, identity and migration references) are enforced by the Terralink validator and documented in the schema reference.",
+  "title": "TerraLink Link definition (terralink.schema/v1)",
+  "description": "Structural schema for TerraLink Link definitions. Semantic rules (attribute flag combinations, default types, identity and migration references) are enforced by the TerraLink validator and documented in the schema reference.",
   "$ref": "#/$defs/Document",
   "$defs": {
     "Document": {

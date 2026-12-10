@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/public/logo.svg" alt="Terralink" width="96" height="96">
+<img src="docs/public/logo.svg" alt="TerraLink" width="96" height="96">
 
-# Terralink
+# TerraLink
 
 **Terraform support for your service, without writing a provider.**
 
@@ -28,7 +28,7 @@ Every internal service eventually needs Terraform support, and every service tea
 - **Write a provider.** This means Go, the plugin framework, signing keys, a Registry listing and a release for every API change.
 - **Use a generic REST provider.** Plans then show JSON strings instead of attributes, with no validation and no replace-on-change.
 
-**Terralink offers a third option.** A service publishes a **Link**: a declarative definition of its resources plus a handful of HTTP endpoints. One shared provider, `terralink`, turns that definition into ordinary, typed Terraform resources. These come with real plan diffs, validation, import, drift detection, sensitive and write-only values, and hover documentation in the editor.
+**TerraLink offers a third option.** A service publishes a **Link**: a declarative definition of its resources plus a handful of HTTP endpoints. One shared provider, `terralink`, turns that definition into ordinary, typed Terraform resources. These come with real plan diffs, validation, import, drift detection, sensitive and write-only values, and hover documentation in the editor.
 
 ## See it
 
@@ -145,8 +145,8 @@ Everything happens inside ordinary `terraform` commands. There is no extra CLI s
 |---|---|
 | Try it locally in five minutes | [Quick start](https://aurimasniekis.github.io/terraform-provider-terralink/guide/getting-started) |
 | Install the provider | [Installation](https://aurimasniekis.github.io/terraform-provider-terralink/guide/installation) |
-| Understand the model | [What is Terralink?](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/what-is-terralink) · [Core concepts](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/concepts) |
-| Decide whether it fits | [Why Terralink](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/why), including when it doesn't |
+| Understand the model | [What is TerraLink?](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/what-is-terralink) · [Core concepts](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/concepts) |
+| Decide whether it fits | [Why TerraLink](https://aurimasniekis.github.io/terraform-provider-terralink/introduction/why), including when it doesn't |
 | Build a Link for my service | [Building a Link](https://aurimasniekis.github.io/terraform-provider-terralink/authoring/) |
 | Run it in CI and production | [Running in production](https://aurimasniekis.github.io/terraform-provider-terralink/guide/operations) |
 

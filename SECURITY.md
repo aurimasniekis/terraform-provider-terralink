@@ -8,7 +8,7 @@ Please **do not** open a public issue. Use GitHub's private vulnerability report
 - a description and reproduction steps;
 - the impact you expect.
 
-We aim to acknowledge reports within 5 working days. Terralink is pre-release, so there are no supported release lines yet. Fixes land on `main`.
+We aim to acknowledge reports within 5 working days. TerraLink is pre-release, so there are no supported release lines yet. Fixes land on `main`.
 
 ## Security model
 

@@ -1,6 +1,6 @@
-// Package examples shows how to mount a Terralink gateway in popular Go web
+// Package examples shows how to mount a TerraLink gateway in popular Go web
 // frameworks. Each mount is tested with the protocol conformance suite.
-// Authentication is the service's own middleware; Terralink adds none.
+// Authentication is the service's own middleware; TerraLink adds none.
 package examples
 
 import (

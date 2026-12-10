@@ -1,5 +1,5 @@
 // Package observe defines optional, vendor-neutral observability hooks for
-// Terralink gateways. Adapt them to Prometheus, OpenTelemetry or anything
+// TerraLink gateways. Adapt them to Prometheus, OpenTelemetry or anything
 // else; the SDK itself depends on none of them.
 package observe
 

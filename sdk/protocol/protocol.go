@@ -1,5 +1,5 @@
-// Package protocol defines the Terralink runtime protocol v1 wire format:
-// the JSON envelopes exchanged between the Terralink Terraform Provider and
+// Package protocol defines the TerraLink runtime protocol v1 wire format:
+// the JSON envelopes exchanged between the TerraLink Terraform Provider and
 // a Link gateway over HTTP.
 //
 // The protocol is an open specification. Any HTTP service, written in any

@@ -2,9 +2,9 @@
 
 ## General
 
-### Is Terralink a hosted service?
+### Is TerraLink a hosted service?
 
-No. There is no Terralink account, control plane or registry. The provider runs inside Terraform and talks directly to your services. The only things Terralink publishes are the provider binary, the Go SDK and the specifications.
+No. There is no TerraLink account, control plane or registry. The provider runs inside Terraform and talks directly to your services. The only things TerraLink publishes are the provider binary, the Go SDK and the specifications.
 
 ### Do Terraform users need to install anything besides the provider?
 
@@ -38,7 +38,7 @@ Yes. Declare one provider configuration per server with aliases. See [Multiple L
 
 ### Where do credentials go?
 
-In provider-block `headers`, ideally from sensitive variables: `headers = { Authorization = "Bearer ${var.token}" }`. What the headers mean is up to each service. If fetching a definition needs credentials too, they go in `terralink.hcl` with `env("NAME")` and are used only for that fetch. Terralink never logs header values, never stores them in `.terralink.cache`, and never sends schema-fetch headers to runtime endpoints, or the reverse.
+In provider-block `headers`, ideally from sensitive variables: `headers = { Authorization = "Bearer ${var.token}" }`. What the headers mean is up to each service. If fetching a definition needs credentials too, they go in `terralink.hcl` with `env("NAME")` and are used only for that fetch. TerraLink never logs header values, never stores them in `.terralink.cache`, and never sends schema-fetch headers to runtime endpoints, or the reverse.
 
 ### Can I see a Link's resources in the Terraform Registry?
 

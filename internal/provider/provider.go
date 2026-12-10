@@ -1,4 +1,4 @@
-// Package provider implements the Terralink Terraform provider on the
+// Package provider implements the TerraLink Terraform provider on the
 // Terraform Plugin Framework. Resource and data source types are generated
 // from a frozen snapshot of Link definitions that is built before the
 // provider starts serving; nothing in this package can change that set.
@@ -31,7 +31,7 @@ const DefaultOperationTimeout = 20 * time.Minute
 // Registry. Builds for other registries can override it (see main.go).
 const DefaultAddress = "registry.terraform.io/aurimasniekis/terralink"
 
-// Provider is the Terralink provider.
+// Provider is the TerraLink provider.
 type Provider struct {
 	version string
 	address string
@@ -82,7 +82,7 @@ func (p *Provider) Metadata(_ context.Context, _ provider.MetadataRequest, resp 
 	resp.Version = p.version
 }
 
-const providerDescription = "Terralink exposes resources and data sources defined by Links: service integrations that publish a declarative schema and implement the Terralink protocol. " +
+const providerDescription = "TerraLink exposes resources and data sources defined by Links: service integrations that publish a declarative schema and implement the TerraLink protocol. " +
 	"The available types come from terralink.hcl in the working directory (or TERRALINK_CONFIG) and are frozen when the provider starts. " +
 	"Each provider configuration targets exactly one Link; use aliases for several Links or several servers of the same Link."
 
@@ -104,7 +104,7 @@ func (p *Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *pro
 				ElementType: types.StringType,
 				Optional:    true,
 				Sensitive:   true,
-				Description: "HTTP headers sent with every runtime request, typically credentials such as Authorization. How the gateway authenticates is up to the Link; Terralink only forwards these headers to the endpoint and never follows redirects.",
+				Description: "HTTP headers sent with every runtime request, typically credentials such as Authorization. How the gateway authenticates is up to the Link; TerraLink only forwards these headers to the endpoint and never follows redirects.",
 			},
 			"timeout": pschema.StringAttribute{
 				Optional:    true,
@@ -112,7 +112,7 @@ func (p *Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *pro
 			},
 			"operation_timeout": pschema.StringAttribute{
 				Optional:    true,
-				Description: "How long to wait for asynchronous Link operations to finish, as a Go duration (default 20m). If an operation outlives it, Terralink records what it knows in state and resumes waiting on the next refresh.",
+				Description: "How long to wait for asynchronous Link operations to finish, as a Go duration (default 20m). If an operation outlives it, TerraLink records what it knows in state and resumes waiting on the next refresh.",
 			},
 			"max_retries": pschema.Int64Attribute{
 				Optional:    true,
@@ -129,12 +129,12 @@ func (p *Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *pro
 		},
 	}
 	if p.initErr != nil {
-		resp.Diagnostics.AddError("Terralink could not load Link definitions",
-			p.initErr.Error()+"\n\nNo Link resource types are available until this is fixed. Definitions are declared in terralink.hcl; see the Terralink troubleshooting guide.")
+		resp.Diagnostics.AddError("TerraLink could not load Link definitions",
+			p.initErr.Error()+"\n\nNo Link resource types are available until this is fixed. Definitions are declared in terralink.hcl; see the TerraLink troubleshooting guide.")
 		return
 	}
 	for _, w := range p.snap.Warnings() {
-		resp.Diagnostics.AddWarning("Terralink: "+w.Summary, w.Detail)
+		resp.Diagnostics.AddWarning("TerraLink: "+w.Summary, w.Detail)
 	}
 }
 
@@ -248,7 +248,7 @@ func (p *Provider) Configure(ctx context.Context, req provider.ConfigureRequest,
 		Contract:      protocol.Contract{Link: l.ID(), Version: l.Version(), Digest: l.Digest()},
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("Invalid Terralink provider configuration", err.Error())
+		resp.Diagnostics.AddError("Invalid TerraLink provider configuration", err.Error())
 		return
 	}
 	ctx = tflog.SetField(ctx, "terralink_link", l.ID())
@@ -256,7 +256,7 @@ func (p *Provider) Configure(ctx context.Context, req provider.ConfigureRequest,
 		addClientError(&resp.Diagnostics, path.Empty(), fmt.Sprintf("Cannot use %s at %s", l.Name(), c.Endpoint()), err, l)
 		return
 	}
-	tflog.Info(ctx, "Terralink provider configured", map[string]any{
+	tflog.Info(ctx, "TerraLink provider configured", map[string]any{
 		"terralink_link_version": l.Version(), "terralink_contract": l.Digest(), "terralink_endpoint": c.Endpoint(),
 	})
 	inst.client = c

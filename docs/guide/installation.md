@@ -1,6 +1,6 @@
 # Installation
 
-Terralink is a normal Terraform provider. Terraform users install the provider and nothing else. The `terralink` command-line tool is only for Link authors and CI.
+TerraLink is a normal Terraform provider. Terraform users install the provider and nothing else. The `terralink` command-line tool is only for Link authors and CI.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ Some features need a newer Terraform. Without one, everything else still works:
 ## From the Terraform Registry
 
 ::: warning Not published yet
-Terralink has not had its first release, so the Registry has no versions yet. Until it does, use one of the [local installs](#before-the-first-release) below.
+TerraLink has not had its first release, so the Registry has no versions yet. Until it does, use one of the [local installs](#before-the-first-release) below.
 :::
 
 Once it is published, declare the provider as usual. Remember that the local name must equal your [type prefix](../introduction/concepts.md#type-prefix):

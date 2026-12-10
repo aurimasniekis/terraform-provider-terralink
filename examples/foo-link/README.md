@@ -59,7 +59,7 @@ For the static example, start a second server of the same Link in another termin
 FOO_API_TOKEN=dev-token go run ./examples/foo-link/cmd/foo-gateway -addr 127.0.0.1:8081
 ```
 
-The gateway needs `FOO_API_TOKEN` for lifecycle calls. Schema endpoints are public unless `FOO_SCHEMA_TOKEN` is set. Authentication is entirely the gateway's own middleware; the Terralink SDK has no opinion on it.
+The gateway needs `FOO_API_TOKEN` for lifecycle calls. Schema endpoints are public unless `FOO_SCHEMA_TOKEN` is set. Authentication is entirely the gateway's own middleware; the TerraLink SDK has no opinion on it.
 
 ## 3. Gateway-hosted definitions
 
@@ -86,7 +86,7 @@ Expected output (IDs and times differ):
       + token              = (sensitive value)
     }
 ...
-Warning: Terralink: Link "foo" is not pinned
+Warning: TerraLink: Link "foo" is not pinned
 
 Link "foo" is not pinned. Fetched version 1.0.0 with digest
 sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532 from
@@ -117,7 +117,7 @@ terraform plan                       # No changes. (definitions come from the ca
 terraform state rm tl_foo_widget.example
 terraform import tl_foo_widget.example "$(terraform output -raw widget_id)"   # Import successful!
 
-# Wrong credentials: the service rejects them and Terralink reports it clearly
+# Wrong credentials: the service rejects them and TerraLink reports it clearly
 TF_VAR_foo_api_token=wrong terraform plan
 #   Error: Cannot use Foo Link at http://127.0.0.1:8080: Missing or invalid bearer token
 #   Error code: unauthenticated

@@ -32,4 +32,4 @@ Provider bookkeeping lives under its own private-state key, separate from the ga
 
 - Links get asynchronous support by declaring it and implementing `Poller`. Synchronous Links are unaffected.
 - A timed-out create leaves a tainted resource. The next plan proposes replacement unless the user runs `terraform untaint` once the operation has finished. The error message says so.
-- The behaviour is covered by acceptance tests with Terraform. A Terralink test Link drives every path: polling to completion, timeout and resume, natural-key adoption after a lost response, and read-after-write.
+- The behaviour is covered by acceptance tests with Terraform. A TerraLink test Link drives every path: polling to completion, timeout and resume, natural-key adoption after a lost response, and read-after-write.

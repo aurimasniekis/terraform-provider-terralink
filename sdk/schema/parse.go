@@ -17,7 +17,7 @@ type Parsed struct {
 // Parse decodes, canonicalizes and validates an untrusted schema document.
 //
 // Unknown fields are rejected so that a document can never carry semantics
-// this version of Terralink would silently ignore.
+// this version of TerraLink would silently ignore.
 func Parse(data []byte) (*Parsed, error) {
 	canonical, digest, err := CanonicalJSON(data)
 	if err != nil {

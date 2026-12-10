@@ -113,7 +113,7 @@ func (w *workspace) mustRun(env []string, args ...string) string {
 }
 
 // cleanEnv drops variables from the developer's shell that would change
-// Terraform or Terralink behaviour (and avoids leaking TF_VAR_ secrets
+// Terraform or TerraLink behaviour (and avoids leaking TF_VAR_ secrets
 // into test output).
 func cleanEnv() []string {
 	var out []string
@@ -257,7 +257,7 @@ output "us_name" {
 func TestSavedPlanRejectsContractChange(t *testing.T) {
 	store := foolink.NewStore()
 	v1, v2 := fooVersion(t, "1.0.0", store), fooVersion(t, "1.1.0", store)
-	// The gateway serves both contracts so that only Terralink's own
+	// The gateway serves both contracts so that only TerraLink's own
 	// contract enforcement can catch the switch.
 	runtimeURL := gatewayFor(t, v1, v2)
 	schemaHost := newMutableSchema(t, v1)

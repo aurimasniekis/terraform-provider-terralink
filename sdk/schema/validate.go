@@ -28,7 +28,7 @@ var (
 	semverPattern   = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$`)
 )
 
-// ReservedAttributePrefix is reserved for attributes Terralink itself adds
+// ReservedAttributePrefix is reserved for attributes TerraLink itself adds
 // (for example "terralink_contract").
 const ReservedAttributePrefix = "terralink_"
 
@@ -285,7 +285,7 @@ func (v *validator) attributes(path string, attrs map[string]*Attribute, ctx att
 			v.add(p, "attribute name must match %s and be at most %d characters", attrNamePattern, maxIdentifierLength)
 		}
 		if !ctx.nested && (strings.HasPrefix(name, ReservedAttributePrefix) || reservedAttributeNames[name]) {
-			v.add(p, "attribute name %q is reserved by Terraform or Terralink", name)
+			v.add(p, "attribute name %q is reserved by Terraform or TerraLink", name)
 		}
 		a := attrs[name]
 		if a == nil {

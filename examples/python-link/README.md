@@ -1,6 +1,6 @@
 # Foo Link in Python
 
-Terralink is plain HTTP+JSON, so any language can implement a Link. This directory shows it: [`gateway.py`](gateway.py) is Foo Link (the same widgets as [`../foo-link`](../foo-link)) written as a single Python file that uses only the standard library. It does not use the Go SDK.
+TerraLink is plain HTTP+JSON, so any language can implement a Link. This directory shows it: [`gateway.py`](gateway.py) is Foo Link (the same widgets as [`../foo-link`](../foo-link)) written as a single Python file that uses only the standard library. It does not use the Go SDK.
 
 It reuses the existing definition document, [`../foo-link/schemas/foo.schema.json`](../foo-link/schemas/foo.schema.json). It computes that document's contract digest itself and gets the same `sha256:0ea5…` as the Go gateway.
 

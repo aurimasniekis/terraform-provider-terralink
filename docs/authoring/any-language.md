@@ -9,7 +9,7 @@ The Go SDK is a convenience, not a requirement. Protocol v1 is plain HTTP and JS
 | [`canonical-vectors.json`](/schemas/canonical-vectors.json) | Test vectors for the canonical form and digest |
 
 ::: tip Proven, not promised
-[`examples/python-link`](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/examples/python-link) implements Foo Link in a single Python file that uses only the standard library and no Terralink code. Every test run starts it and runs the same conformance suite as the Go gateway (17 of 17 checks pass) and the canonical-form vectors against it. It has also been driven through `terraform apply`, update, import and destroy. The excerpts below come from it.
+[`examples/python-link`](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/examples/python-link) implements Foo Link in a single Python file that uses only the standard library and no TerraLink code. Every test run starts it and runs the same conformance suite as the Go gateway (17 of 17 checks pass) and the canonical-form vectors against it. It has also been driven through `terraform apply`, update, import and destroy. The excerpts below come from it.
 :::
 
 ## What you need to build

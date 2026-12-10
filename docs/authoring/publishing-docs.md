@@ -1,6 +1,6 @@
 # Publishing reference docs
 
-A Link's users need what a provider's Registry page gives them: every argument and attribute, its constraints, examples and import instructions. A Link's types do not appear on the Terraform Registry, since they are not part of the provider's own schema. Terralink therefore generates that documentation from the definition instead.
+A Link's users need what a provider's Registry page gives them: every argument and attribute, its constraints, examples and import instructions. A Link's types do not appear on the Terraform Registry, since they are not part of the provider's own schema. TerraLink therefore generates that documentation from the definition instead.
 
 ## Write docs into the definition
 

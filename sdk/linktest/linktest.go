@@ -1,6 +1,6 @@
 // Package linktest provides test helpers for Link authors.
 //
-// Harness drives a frozen Link through the same envelopes the Terralink
+// Harness drives a frozen Link through the same envelopes the TerraLink
 // provider sends, including planning rules (defaults, unknown computed
 // values, stable values), without a network or Terraform:
 //
@@ -78,7 +78,7 @@ func (h *Harness) request(cfg, planned, prior map[string]any, unknown []string, 
 }
 
 // Plan computes the planned state for config (and optional prior state) the
-// way the Terralink provider does: configured values win, defaults fill
+// way the TerraLink provider does: configured values win, defaults fill
 // unset optional+computed attributes, stable computed values are carried
 // over from prior state, and other computed values become unknown.
 func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (planned map[string]any, unknown []string) {

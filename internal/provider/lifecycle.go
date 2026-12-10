@@ -13,13 +13,13 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 )
 
-// metaKey is the private-state key for data Terralink itself keeps per
+// metaKey is the private-state key for data TerraLink itself keeps per
 // instance (separate from the gateway's own private data).
 const metaKey = "terralink_meta"
 
-// meta is Terralink's per-instance bookkeeping.
+// meta is TerraLink's per-instance bookkeeping.
 type meta struct {
-	// WrittenAt is when Terralink last created or updated the instance
+	// WrittenAt is when TerraLink last created or updated the instance
 	// (RFC 3339), for lifecycle.read_after_write.
 	WrittenAt string `json:"written_at,omitempty"`
 	// PendingOp and PendingID identify an asynchronous operation that
@@ -87,7 +87,7 @@ func (r *linkResource) await(ctx context.Context, op string, base protocol.Resou
 		if time.Now().Add(delay).After(deadline) {
 			return nil, pending, nil
 		}
-		tflog.Debug(ctx, "Terralink: waiting for asynchronous operation", map[string]any{
+		tflog.Debug(ctx, "TerraLink: waiting for asynchronous operation", map[string]any{
 			"terralink_operation_id": pending.Operation.ID, "terralink_operation_message": pending.Operation.Message, "terralink_poll_in": delay.String(),
 		})
 		t := time.NewTimer(delay)
@@ -120,7 +120,7 @@ func (r *linkResource) stillRunning(op string, pending *protocol.ResourceRespons
 		r.rt.link.Name(), op, r.inst.opTimeout, pending.Operation.ID)
 	switch {
 	case op == protocol.OpCreate && saved:
-		detail += "\n\nTerralink saved what is known so far, so the object is tracked in state; Terraform marks it tainted because the create did not complete. " +
+		detail += "\n\nTerraLink saved what is known so far, so the object is tracked in state; Terraform marks it tainted because the create did not complete. " +
 			"The next refresh (terraform plan or apply) checks the operation again. Once it has finished, run terraform untaint on this resource to keep it instead of replacing it."
 	case op == protocol.OpCreate:
 		detail += "\n\nThe gateway did not report an identifier yet, so the object is not tracked in state. When the operation finishes, import it instead of applying again."
@@ -143,18 +143,18 @@ func (r *linkResource) recoverCreate(ctx context.Context, pr *protocol.ResourceR
 	found, err := r.inst.client.Resource(ctx, "look up "+r.rt.typeName+" by natural key", r.rt.typeID, protocol.OpLookup, &lookup, true)
 	if err == nil {
 		diags.AddWarning("Recovered "+r.rt.typeName+" after an interrupted create",
-			fmt.Sprintf("The create request's response was lost, but %s found an instance with the planned natural key (%v), so Terralink adopted it instead of creating a duplicate.", r.rt.link.Name(), r.rt.def.Lifecycle.NaturalKey))
+			fmt.Sprintf("The create request's response was lost, but %s found an instance with the planned natural key (%v), so TerraLink adopted it instead of creating a duplicate.", r.rt.link.Name(), r.rt.def.Lifecycle.NaturalKey))
 		return found, nil
 	}
 	if !client.IsCode(err, protocol.CodeNotFound) {
 		return nil, err
 	}
-	tflog.Info(ctx, "Terralink: natural-key lookup found nothing after an interrupted create; retrying once")
+	tflog.Info(ctx, "TerraLink: natural-key lookup found nothing after an interrupted create; retrying once")
 	return r.inst.client.Resource(ctx, r.opName(protocol.OpCreate), r.rt.typeID, protocol.OpCreate, pr, false)
 }
 
 // readAfterWrite retries a read that returned not_found shortly after
-// Terralink wrote the instance, for Links declaring read_after_write.
+// TerraLink wrote the instance, for Links declaring read_after_write.
 func (r *linkResource) readAfterWrite(ctx context.Context, m meta, req *protocol.ResourceRequest) (*protocol.ResourceResponse, error) {
 	notFound := &client.Error{Code: protocol.CodeNotFound}
 	window, err := time.ParseDuration(r.rt.def.Lifecycle.ReadAfterWrite)

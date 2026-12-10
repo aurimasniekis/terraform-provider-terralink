@@ -1,5 +1,5 @@
 {
-  "description": "Terralink canonical JSON (RFC 8785 subset) test vectors. 'input' and 'canonical' are JSON texts; 'digest' is sha256 over the UTF-8 bytes of 'canonical'. Vectors with 'error' must be rejected; the value is a substring of the Go SDK's message.",
+  "description": "TerraLink canonical JSON (RFC 8785 subset) test vectors. 'input' and 'canonical' are JSON texts; 'digest' is sha256 over the UTF-8 bytes of 'canonical'. Vectors with 'error' must be rejected; the value is a substring of the Go SDK's message.",
   "vectors": [
     {
       "name": "key ordering",

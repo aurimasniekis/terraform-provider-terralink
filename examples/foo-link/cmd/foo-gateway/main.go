@@ -1,7 +1,7 @@
-// Command foo-gateway serves Foo Link over the Terralink protocol.
+// Command foo-gateway serves Foo Link over the TerraLink protocol.
 //
 // It demonstrates that authentication belongs to the service, not to
-// Terralink: the gateway wraps the SDK handler in its own middleware with
+// TerraLink: the gateway wraps the SDK handler in its own middleware with
 // separate credentials for schema retrieval and for runtime operations.
 //
 //	FOO_API_TOKEN     required bearer token for lifecycle operations

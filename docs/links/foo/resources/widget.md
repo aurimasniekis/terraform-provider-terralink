@@ -38,7 +38,7 @@ resource "tl_foo_widget" "example" {
 - `created_at` (String) Creation time (RFC 3339).
 - `id` (String) Widget ID assigned by Foo.
 - `token` (String) Access token generated for the widget. Sensitive: hidden in plan output, but stored in state.
-- `terralink_contract` (String) Contract digest of the Link definition this instance was last created, updated or imported with. Added and managed by Terralink.
+- `terralink_contract` (String) Contract digest of the Link definition this instance was last created, updated or imported with. Added and managed by TerraLink.
 
 ## Behaviour
 

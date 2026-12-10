@@ -47,7 +47,7 @@ func TestOpenAPIRoutesAreServed(t *testing.T) {
 			}
 			for _, path := range expand(tmpl, values) {
 				res, body := do(t, h, strings.ToUpper(method), path, map[string]any{})
-				if res.StatusCode == http.StatusNotFound && strings.Contains(string(body), "Not a Terralink route") ||
+				if res.StatusCode == http.StatusNotFound && strings.Contains(string(body), "Not a TerraLink route") ||
 					res.StatusCode == http.StatusMethodNotAllowed {
 					t.Errorf("%s %s is documented but not served: %d %s", method, path, res.StatusCode, body)
 				}

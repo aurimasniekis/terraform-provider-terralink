@@ -1,6 +1,6 @@
 # Web frameworks
 
-`*gateway.Gateway` is a standard `http.Handler`, so it mounts in any Go web framework. Authentication stays in your framework's own middleware. Terralink never sees it, beyond forwarding the headers your users configure.
+`*gateway.Gateway` is a standard `http.Handler`, so it mounts in any Go web framework. Authentication stays in your framework's own middleware. TerraLink never sees it, beyond forwarding the headers your users configure.
 
 Every example on this page comes from [`sdk/adapters/examples`](https://github.com/aurimasniekis/terraform-provider-terralink/tree/main/sdk/adapters/examples). There, each mount sits behind an API-key middleware and passes the [conformance suite](./conformance.md) in CI. Each serves the gateway under `/terraform`, so users configure:
 
@@ -92,7 +92,7 @@ resp := g.Dispatch(ctx, gateway.Request{
 
 ## Authentication middleware
 
-A Terralink gateway is an ordinary part of your API. Protect it the way you protect the rest. When a request is rejected, answer with a protocol error body, so Terraform users see a useful message instead of a bare status:
+A TerraLink gateway is an ordinary part of your API. Protect it the way you protect the rest. When a request is rejected, answer with a protocol error body, so Terraform users see a useful message instead of a bare status:
 
 ```go
 func requireAPIKey(next http.Handler) http.Handler {

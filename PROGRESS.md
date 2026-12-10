@@ -75,7 +75,7 @@ _Last updated: 2026-12-10_
 | A public schema source cannot redirect the fetch to loopback, private, link-local or CGNAT addresses; the check is on the dialled address | `internal/source` `TestRedirectFromPublicToPrivateIsRefused`, `TestIsPublic`. A mutation check confirmed it fails without the guard. |
 | A pinned Link cannot be swapped by a consistently rewritten `.terralink.cache` (document and digest changed together), online or offline | `TestPinHoldsAgainstConsistentlyRewrittenCache`. A mutation check confirmed it fails without the check. |
 | The cache reader rejects FIFOs without blocking and rejects oversized or unknown-format files; the writer refuses symlinks | `internal/cache` tests |
-| Runtime and schema-fetch tokens never appear in Terralink's TRACE log lines, command output, state or the cache, including when authentication fails | e2e `TestCredentialsAreNeverLoggedOrStored` |
+| Runtime and schema-fetch tokens never appear in TerraLink's TRACE log lines, command output, state or the cache, including when authentication fails | e2e `TestCredentialsAreNeverLoggedOrStored` |
 | Oversized gateway responses are rejected | `internal/client` `TestOversizedResponseIsRejected` |
 | Release archives for 10 os/arch targets with `SHA256SUMS` and the Registry manifest. The darwin/arm64 archive installs like `terraform init` (checksums in the lock file) and applies, plans clean and destroys | `goreleaser release --snapshot` and `scripts/release-smoke.sh` (local run) |
 | No known vulnerabilities in reachable code in any module, using Go 1.27.4 | `govulncheck` (local run, DB of 2026-12-04). It found 11 issues, all fixed by dependency upgrades and the toolchain pin. |

@@ -1,7 +1,7 @@
 # Project status
 
 ::: danger Not production-ready yet
-Terralink is **pre-release**. The engineering work is complete and verified on one machine, but the project has not been released, reviewed independently, or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+TerraLink is **pre-release**. The engineering work is complete and verified on one machine, but the project has not been released, reviewed independently, or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 :::
 
 This page summarises the [readiness report](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/READINESS.md). The report has the full evidence for each criterion, and it is updated whenever a criterion changes.
@@ -40,7 +40,7 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 These are by design and documented:
 
 - A Link type removed while state still references it is a hard Terraform error. Links mark types `removed` (tombstones) instead. See [Evolving a Link](../authoring/evolving.md).
-- A prefix that does not match the `required_providers` local name is reported by Terraform before the provider runs, so the message cannot mention Terralink. See [Troubleshooting](../guide/troubleshooting.md).
+- A prefix that does not match the `required_providers` local name is reported by Terraform before the provider runs, so the message cannot mention TerraLink. See [Troubleshooting](../guide/troubleshooting.md).
 - `sensitive` values are stored in state, as with every provider. Use `write_only` attributes (Terraform 1.11 and later) where possible.
 - Behind an HTTP proxy, the protection against redirects to internal addresses cannot see the final destination.
 - OpenTofu is untested.

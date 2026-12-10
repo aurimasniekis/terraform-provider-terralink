@@ -10,7 +10,7 @@ import (
 
 // Error is a structured error returned by handlers. Its Code is one of the
 // protocol.Code* constants and determines the HTTP status and how the
-// Terralink provider reacts (for example not_found removes a resource from
+// TerraLink provider reacts (for example not_found removes a resource from
 // state during refresh).
 //
 // Handlers may return plain errors too: they are reported as "internal"

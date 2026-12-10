@@ -1,6 +1,6 @@
 # Configuration
 
-Terralink has two configuration surfaces:
+TerraLink has two configuration surfaces:
 
 | Where | Configures | Evaluated |
 |---|---|---|
@@ -33,7 +33,7 @@ link "platform" {
 }
 ```
 
-**Location.** Terralink uses `$TERRALINK_CONFIG` if set, otherwise `terralink.hcl` in Terraform's working directory (the root module, honouring `-chdir`). Without a file, the provider exposes no Link types and warns. Relative paths inside the file resolve relative to the file.
+**Location.** TerraLink uses `$TERRALINK_CONFIG` if set, otherwise `terralink.hcl` in Terraform's working directory (the root module, honouring `-chdir`). Without a file, the provider exposes no Link types and warns. Relative paths inside the file resolve relative to the file.
 
 ### `terralink` block
 
@@ -49,7 +49,7 @@ The label is the Link id (`^[a-z][a-z0-9]{0,31}$`). It must equal `link.id` in t
 | Argument | Description |
 |---|---|
 | `source` | **Required.** One of:<br>• an `https://` URL: gateway-hosted, CDN, raw GitHub, object storage<br>• an `http://` URL, but only for loopback hosts<br>• a file path. Userinfo in URLs is rejected. |
-| `digest` | Optional pin, `sha256:<64 hex>`. The definitions must match it exactly. Without a pin Terralink warns, records the observed digest, and keeps using it until it is refreshed. |
+| `digest` | Optional pin, `sha256:<64 hex>`. The definitions must match it exactly. Without a pin TerraLink warns, records the observed digest, and keeps using it until it is refreshed. |
 | `headers` | Map of headers sent **only** when fetching the schema, never at runtime, and dropped on cross-origin redirects. `env("NAME")` reads an environment variable when the source is fetched; it is not needed on cache hits. Not allowed for file sources. |
 | `timeout` | Schema fetch timeout, from `1s` to `5m`. Default `30s`. |
 | `tls { ca_file, server_name }` | Extra CA bundle (PEM) and SNI or verification name for the schema fetch. |
@@ -104,7 +104,7 @@ The provider maintains `.terralink.cache` next to `terralink.hcl`. It records, f
 
 - **Commit it.** It works like `.terraform.lock.hcl`: every run, every teammate and every CI job uses the same contract without fetching anything.
 - It contains no credentials and no timestamps, so diffs are meaningful.
-- When an entry matches the configured source and pin, Terralink makes no network request for that Link.
+- When an entry matches the configured source and pin, TerraLink makes no network request for that Link.
 - When the source or pin changes in `terralink.hcl`, the entry is replaced on the next run.
 - File sources are read directly and are not cached.
 

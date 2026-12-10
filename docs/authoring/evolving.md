@@ -47,7 +47,7 @@ When an attribute is renamed or removed, existing state still has the old shape.
 ]
 ```
 
-Terraform asks the provider to upgrade old state. Terralink applies every migration from the stored version to the current one, then validates the result. Configurations that use the old name still need updating, which is why `terralink diff` reports renames as breaking.
+Terraform asks the provider to upgrade old state. TerraLink applies every migration from the stored version to the current one, then validates the result. Configurations that use the old name still need updating, which is why `terralink diff` reports renames as breaking.
 
 There is no migration that converts types. To change a type, add a new attribute, deprecate the old one, and remove the old one in a later major version.
 

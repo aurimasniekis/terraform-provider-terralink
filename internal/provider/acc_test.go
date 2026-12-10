@@ -216,7 +216,7 @@ func TestAccInitFailureExposesNoTypes(t *testing.T) {
 		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"tl": providerserver.NewProtocol6WithError(p)},
 		Steps: []resource.TestStep{{
 			Config:      `resource "tl_foo_widget" "a" {}`,
-			ExpectError: regexp.MustCompile(`Terralink\s+could\s+not\s+load\s+Link\s+definitions`),
+			ExpectError: regexp.MustCompile(`TerraLink\s+could\s+not\s+load\s+Link\s+definitions`),
 		}},
 	})
 }

@@ -1,6 +1,6 @@
-# Running Terralink in production
+# Running TerraLink in production
 
-This page covers running Terraform with Terralink in CI and on remote runners, and what to monitor. The [Configuration](configuration.md) page has the details of each setting.
+This page covers running Terraform with TerraLink in CI and on remote runners, and what to monitor. The [Configuration](configuration.md) page has the details of each setting.
 
 ## Checklist
 
@@ -8,7 +8,7 @@ This page covers running Terraform with Terralink in CI and on remote runners, a
 - **Commit `.terralink.cache`.** Treat it like `.terraform.lock.hcl`. Remote runners and CI then get the exact contract you reviewed, with no network access to the schema source.
 - **Run CI with `TERRALINK_CACHE=readonly`.** The run fails instead of updating the cache. A cache change can then only reach `main` through a reviewed pull request.
 - **Review contract changes with `terralink diff`.** When a refresh changes `.terralink.cache`, diff the old and new definitions in the pull request. `terralink diff --fail-on breaking` fails on breaking changes.
-- **Pass credentials through variables or the environment.** Use `sensitive` variables for provider-block `headers`, and `env()` for schema-fetch headers in `terralink.hcl`. Terralink never logs header values or writes them to the cache.
+- **Pass credentials through variables or the environment.** Use `sensitive` variables for provider-block `headers`, and `env()` for schema-fetch headers in `terralink.hcl`. TerraLink never logs header values or writes them to the cache.
 - **Protect state.** `sensitive` values are stored in state like in any other provider. Prefer `write_only` attributes (Terraform 1.11 and later) for secrets that the service does not need to return.
 
 ## CI and remote runners
@@ -45,12 +45,12 @@ The [Upgrading](upgrading.md) guide covers state migrations and saved plans.
 
 ## Logging
 
-Terralink writes to Terraform's provider log. Use `TF_LOG_PROVIDER=INFO`, or `DEBUG` for more detail, and `TF_LOG_PATH` to write to a file. At `INFO` it logs:
+TerraLink writes to Terraform's provider log. Use `TF_LOG_PROVIDER=INFO`, or `DEBUG` for more detail, and `TF_LOG_PATH` to write to a file. At `INFO` it logs:
 
 | Message | Fields |
 |---|---|
 | `terralink link frozen` | `link`, `version`, `digest` and `origin` (`file`, `cache` or `fetched`), once per Link and provider process |
-| `Terralink provider configured` | `terralink_link`, `terralink_link_version`, `terralink_contract` and `terralink_endpoint` (without query string), once per provider configuration |
+| `TerraLink provider configured` | `terralink_link`, `terralink_link_version`, `terralink_contract` and `terralink_endpoint` (without query string), once per provider configuration |
 | Remote object removed or not found | The resource type and Link |
 
 Every request carries an `X-Request-Id`, which appears in error messages. Gateways built with the SDK log it with the outcome code, so the two sides can be correlated. Header values are never logged. The end-to-end test `TestCredentialsAreNeverLoggedOrStored` checks this at `TRACE`.

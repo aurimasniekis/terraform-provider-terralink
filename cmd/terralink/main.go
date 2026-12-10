@@ -23,7 +23,7 @@ import (
 
 var version = "dev"
 
-const usage = `terralink: tooling for Terralink Link authors
+const usage = `terralink: tooling for TerraLink Link authors
 
 Usage:
   terralink validate <definition.json>...
@@ -188,7 +188,7 @@ func runConformance(ctx context.Context, args []string, stdout, stderr io.Writer
 	headers := headerFlags{}
 	fs.Var(headers, "H", "request header 'Name: value' (repeatable); ${VAR} in the value is expanded from the environment")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: terralink conformance --endpoint URL (--schema FILE | --link ID) [flags]\n\nRuns the Terralink protocol v1 conformance suite against a running gateway.\nLifecycle checks create, update, import and delete real objects: point it at a test environment.\n\nFlags:")
+		fmt.Fprintln(stderr, "Usage: terralink conformance --endpoint URL (--schema FILE | --link ID) [flags]\n\nRuns the TerraLink protocol v1 conformance suite against a running gateway.\nLifecycle checks create, update, import and delete real objects: point it at a test environment.\n\nFlags:")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -236,7 +236,7 @@ func runConformance(ctx context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprintln(stderr, "terralink:", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Terralink conformance: %s %s (%s) at %s\n\n", doc.Document.Link.ID, doc.Document.Link.Version, doc.Digest, *endpoint)
+	fmt.Fprintf(stdout, "TerraLink conformance: %s %s (%s) at %s\n\n", doc.Document.Link.ID, doc.Document.Link.Version, doc.Digest, *endpoint)
 	fmt.Fprint(stdout, rep.String())
 	if rep.Failed() {
 		return 1

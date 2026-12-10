@@ -1,6 +1,6 @@
 # Threat model
 
-This page lists what Terralink protects, who it protects against, which controls exist, the test that checks each control, and the risks that remain. For how to report a vulnerability, see `SECURITY.md` in the repository.
+This page lists what TerraLink protects, who it protects against, which controls exist, the test that checks each control, and the risks that remain. For how to report a vulnerability, see `SECURITY.md` in the repository.
 
 ## Assets
 
@@ -26,7 +26,7 @@ terralink.hcl ──(1)──► schema source (URL or file)
 2. **Repository → provider.** `terralink.hcl` and `.terralink.cache` are trusted the way the rest of the Terraform configuration is: whoever can change them can change what Terraform does.
 3. **Provider → gateway.** The gateway is trusted with the objects it manages. It is not trusted to return well-formed or contract-conforming data.
 
-Terraform core and the local machine are trusted. Terralink does not defend against a compromised Terraform binary, plugin cache, or host.
+Terraform core and the local machine are trusted. TerraLink does not defend against a compromised Terraform binary, plugin cache, or host.
 
 ## Threats and controls
 
@@ -59,5 +59,5 @@ Terraform core and the local machine are trusted. Terralink does not defend agai
 - **HTTP proxies hide the dialled address.** When `HTTPS_PROXY` is set, the SSRF guard sees the proxy, not the destination, so the proxy's own policy applies.
 - **Internal sources may redirect internally.** A source configured on a private address may redirect to other private addresses. The configuration author chose that network.
 - **State holds sensitive values.** As with any provider, `sensitive` attributes are redacted in output but stored in state. Protect the state backend, or use `write_only`.
-- **Terraform core logs are outside Terralink's control.** The redaction test checks Terralink's own log lines. It also reports, without failing, whether Terraform core's TRACE log recorded the values; in the current test it did not.
+- **Terraform core logs are outside TerraLink's control.** The redaction test checks TerraLink's own log lines. It also reports, without failing, whether Terraform core's TRACE log recorded the values; in the current test it did not.
 - **No independent security review** has been carried out yet.

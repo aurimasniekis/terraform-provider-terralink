@@ -1,10 +1,10 @@
-# Where Terralink gets the Foo Link definitions. Nothing else goes here:
+# Where TerraLink gets the Foo Link definitions. Nothing else goes here:
 # runtime endpoint and credentials live in the provider block.
 link "foo" {
   # Served by foo-gateway. Plain http is accepted only for loopback.
   source = "http://127.0.0.1:8080/terralink/v1/links/foo/schema"
 
-  # Pin the contract for production. Without a pin Terralink warns and
+  # Pin the contract for production. Without a pin TerraLink warns and
   # shows the observed digest; .terralink.cache still keeps runs stable.
   # digest = "sha256:..."
 }

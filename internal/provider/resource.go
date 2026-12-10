@@ -241,7 +241,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		res, err := r.inst.client.Resource(ctx, "poll "+m.PendingOp+" of "+r.rt.typeName, r.rt.typeID, protocol.OpPoll, &poll, true)
 		switch {
 		case err != nil && m.PendingOp == protocol.OpCreate && client.IsCode(err, protocol.CodeNotFound):
-			tflog.Info(ctx, "Terralink: pending create no longer exists; removing it from state")
+			tflog.Info(ctx, "TerraLink: pending create no longer exists; removing it from state")
 			resp.State.RemoveResource(ctx)
 			return
 		case err != nil:
@@ -249,7 +249,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			return
 		case res.Operation != nil:
 			resp.Diagnostics.AddWarning(fmt.Sprintf("%s of %s still in progress", m.PendingOp, r.rt.typeName),
-				fmt.Sprintf("Operation %s has not finished yet; Terralink keeps the last known state and checks again on the next refresh.", m.PendingID))
+				fmt.Sprintf("Operation %s has not finished yet; TerraLink keeps the last known state and checks again on the next refresh.", m.PendingID))
 			return
 		}
 		state, ok := r.decodeState(res.State, contract, tftypes.Value{}, &resp.Diagnostics, "read")
@@ -268,7 +268,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		out, err = r.readAfterWrite(ctx, m, &base)
 	}
 	if client.IsCode(err, protocol.CodeNotFound) {
-		tflog.Info(ctx, "Terralink: remote object no longer exists; removing it from state")
+		tflog.Info(ctx, "TerraLink: remote object no longer exists; removing it from state")
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -407,7 +407,7 @@ func (r *linkResource) decodeState(raw json.RawMessage, contract tftypes.Value, 
 		if json.Unmarshal(raw, &probe) == nil {
 			if _, ok := probe[ContractAttribute]; ok {
 				diags.AddError(fmt.Sprintf("%s returned a reserved attribute", r.rt.link.Name()),
-					fmt.Sprintf("The %s response for %s sets %q, which only Terralink manages.", op, r.rt.typeName, ContractAttribute))
+					fmt.Sprintf("The %s response for %s sets %q, which only TerraLink manages.", op, r.rt.typeName, ContractAttribute))
 				return tftypes.Value{}, false
 			}
 		}
@@ -578,7 +578,7 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 				detail += "\n" + ce.Diagnostics[0].Detail
 			}
 		}
-		diags.AddError(summary+": incompatible Link contract", detail+"\n\nTerralink never adopts a different schema at runtime. Either ask the Link owner to keep serving the pinned contract, or adopt the new definitions explicitly (update the digest pin in terralink.hcl or refresh .terralink.cache with TERRALINK_REFRESH) and re-run terraform."+ctxInfo+ref)
+		diags.AddError(summary+": incompatible Link contract", detail+"\n\nTerraLink never adopts a different schema at runtime. Either ask the Link owner to keep serving the pinned contract, or adopt the new definitions explicitly (update the digest pin in terralink.hcl or refresh .terralink.cache with TERRALINK_REFRESH) and re-run terraform."+ctxInfo+ref)
 		return
 	}
 	if len(ce.Diagnostics) == 0 {
@@ -620,7 +620,7 @@ func pointerToPath(base path.Path, ptr string) (path.Path, bool) {
 }
 
 // sameProviderType reports whether a source provider address refers to the
-// Terralink provider. Only the type segment is compared: the same provider
+// TerraLink provider. Only the type segment is compared: the same provider
 // is installed from different hosts and namespaces (Terraform Registry,
 // OpenTofu registry, private registries and mirrors), and a moved block
 // must work regardless of where it came from.

@@ -1,4 +1,4 @@
-// Package client is the provider's HTTP client for the Terralink runtime
+// Package client is the provider's HTTP client for the TerraLink runtime
 // protocol. It never follows redirects (credentials must not leave the
 // configured endpoint), bounds response sizes, and retries only operations
 // that are safe to repeat.
@@ -91,7 +91,7 @@ func New(o Options) (*Client, error) {
 	for k, v := range o.Headers {
 		ck := http.CanonicalHeaderKey(k)
 		if reservedHeaders[ck] {
-			return nil, fmt.Errorf("header %q is set by Terralink and cannot be overridden", k)
+			return nil, fmt.Errorf("header %q is set by TerraLink and cannot be overridden", k)
 		}
 		if strings.ContainsAny(v, "\r\n") {
 			return nil, fmt.Errorf("header %q contains a line break", k)
@@ -350,7 +350,7 @@ func (c *Client) once(ctx context.Context, opName, path, idemKey, reqID string, 
 	}
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		return &Error{Op: opName, Code: protocol.CodeInternal, Status: resp.StatusCode, RequestID: reqID,
-			Cause: fmt.Errorf("gateway answered with redirect %s to %q; Terralink never follows redirects for runtime requests so credentials cannot leak. Set the provider endpoint to the final URL", resp.Status, resp.Header.Get("Location"))}, 0
+			Cause: fmt.Errorf("gateway answered with redirect %s to %q; TerraLink never follows redirects for runtime requests so credentials cannot leak. Set the provider endpoint to the final URL", resp.Status, resp.Header.Get("Location"))}, 0
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var er protocol.ErrorResponse

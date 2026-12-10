@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 44 1000 330" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-  <title id="t">How Terralink works</title>
+  <title id="t">How TerraLink works</title>
   <desc id="d">Terraform talks to the shared terralink provider over the plugin protocol. The provider reads terralink.hcl, resolves each Link definition once (pinned and cached in .terralink.cache), freezes it, and then sends resource calls over HTTP and JSON, with the contract digest, to the service's Link gateway.</desc>
   <defs>
     <linearGradient id="prov" x1="0" y1="0" x2="1" y2="1">

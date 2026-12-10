@@ -36,7 +36,7 @@ const adrs = [
 const description = 'Terraform support for your service, without writing a provider. Publish a schema, serve a small open HTTP protocol, and get typed Terraform resources through one shared provider.'
 
 export default defineConfig({
-  title: 'Terralink',
+  title: 'TerraLink',
   description,
   base,
   cleanUrls: true,
@@ -47,8 +47,8 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
     ['meta', { name: 'theme-color', content: '#6544f0' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:site_name', content: 'Terralink' }],
-    ['meta', { property: 'og:title', content: 'Terralink: Terraform support for your service, without writing a provider' }],
+    ['meta', { property: 'og:site_name', content: 'TerraLink' }],
+    ['meta', { property: 'og:title', content: 'TerraLink: Terraform support for your service, without writing a provider' }],
     ['meta', { property: 'og:description', content: description }],
     ['meta', { property: 'og:image', content: `${site}og-image.png` }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
@@ -98,13 +98,13 @@ export default defineConfig({
       {
         text: 'Introduction',
         items: [
-          { text: 'What is Terralink?', link: '/introduction/what-is-terralink' },
-          { text: 'Why Terralink', link: '/introduction/why' },
+          { text: 'What is TerraLink?', link: '/introduction/what-is-terralink' },
+          { text: 'Why TerraLink', link: '/introduction/why' },
           { text: 'Core concepts', link: '/introduction/concepts' },
         ],
       },
       {
-        text: 'Using Terralink',
+        text: 'Using TerraLink',
         items: [
           { text: 'Quick start', link: '/guide/getting-started' },
           { text: 'Installation', link: '/guide/installation' },

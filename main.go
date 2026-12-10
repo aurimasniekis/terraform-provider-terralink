@@ -1,4 +1,4 @@
-// Command terraform-provider-terralink is the Terralink Terraform provider.
+// Command terraform-provider-terralink is the TerraLink Terraform provider.
 //
 // Before serving Terraform it loads terralink.hcl (from TERRALINK_CONFIG or
 // the working directory Terraform starts it in), resolves every Link
