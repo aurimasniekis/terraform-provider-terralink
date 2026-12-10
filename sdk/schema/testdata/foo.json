@@ -1,0 +1,31 @@
+{
+  "format": "terralink.schema/v1",
+  "link": {
+    "id": "foo",
+    "name": "Foo Link",
+    "version": "1.0.0",
+    "summary": "Manages widgets in the Foo service."
+  },
+  "protocol": { "versions": ["1"] },
+  "resources": {
+    "widget": {
+      "docs": { "summary": "A widget.", "examples": [{ "hcl": "resource \"terralink_foo_widget\" \"x\" {\n  name = \"x\"\n}\n" }] },
+      "identity": { "attributes": ["id"] },
+      "lifecycle": { "update": true, "import": true },
+      "attributes": {
+        "id": { "type": "string", "computed": true, "stable": true, "description": "Widget ID." },
+        "name": { "type": "string", "required": true, "validators": { "min_length": 1, "max_length": 64 } },
+        "region": { "type": "string", "required": true, "replace_on_change": true },
+        "size": { "type": "int64", "optional": true, "computed": true, "default": 1, "validators": { "min": 1, "max": 100 } }
+      }
+    }
+  },
+  "data_sources": {
+    "widget": {
+      "attributes": {
+        "id": { "type": "string", "required": true },
+        "name": { "type": "string", "computed": true }
+      }
+    }
+  }
+}
