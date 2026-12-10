@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
@@ -47,13 +48,21 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 	if err != nil {
 		return nil, err
 	}
+	for _, in := range []struct {
+		o    value.Object
+		what string
+	}{{config, "config"}, {planned, "planned"}, {prior, "prior"}} {
+		if err := checkInput(rt.def.Attributes, in.o, in.what); err != nil {
+			return nil, err
+		}
+	}
 
 	var state, private any
 	switch op {
 	case protocol.OpCreate:
 		resp, herr := rt.handler.Create(ctx, &CreateRequest{RequestInfo: info, IdempotencyKey: req.IdempotencyKey, Config: config, Planned: planned})
 		if herr != nil {
-			return nil, handlerError(herr)
+			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
 			return nil, Errorf(protocol.CodeInternal, "create handler returned no response")
@@ -74,7 +83,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 		}
 		resp, herr := rt.handler.Update(ctx, &UpdateRequest{RequestInfo: info, Config: config, Planned: planned, Prior: prior, Private: req.Private})
 		if herr != nil {
-			return nil, handlerError(herr)
+			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
 			return nil, Errorf(protocol.CodeInternal, "update handler returned no response")
@@ -82,9 +91,48 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 		state, private = resp.State, resp.Private
 	case protocol.OpDelete:
 		if herr := rt.handler.Delete(ctx, &DeleteRequest{RequestInfo: info, Prior: prior, Private: req.Private}); herr != nil && !IsNotFound(herr) {
-			return nil, handlerError(herr)
+			return pendingOr(rt, typeID, herr, value.Object{})
 		}
 		return &protocol.ResourceResponse{}, nil
+	case protocol.OpPoll:
+		if rt.poller == nil || !rt.def.Lifecycle.Async {
+			return nil, Errorf(protocol.CodeUnsupported, "resource type %q does not use asynchronous operations", typeID)
+		}
+		switch req.Operation {
+		case protocol.OpCreate, protocol.OpUpdate, protocol.OpDelete:
+		default:
+			return nil, InvalidArgument("", "Invalid poll request", fmt.Sprintf("operation must be create, update or delete, got %q", req.Operation))
+		}
+		if req.OperationID == "" {
+			return nil, InvalidArgument("", "Invalid poll request", "operation_id is required")
+		}
+		resp, herr := rt.poller.Poll(ctx, &PollRequest{RequestInfo: info, Operation: req.Operation, OperationID: req.OperationID,
+			Config: config, Planned: planned, Prior: prior, Private: req.Private})
+		if req.Operation == protocol.OpDelete {
+			if herr != nil && !IsNotFound(herr) {
+				return pendingOr(rt, typeID, herr, value.Object{})
+			}
+			return &protocol.ResourceResponse{}, nil
+		}
+		if herr != nil {
+			return pendingOr(rt, typeID, herr, planned)
+		}
+		if resp == nil {
+			return nil, Errorf(protocol.CodeInternal, "poll handler returned no response for a finished %s", req.Operation)
+		}
+		state, private = resp.State, resp.Private
+	case protocol.OpLookup:
+		if rt.finder == nil || len(rt.def.Lifecycle.NaturalKey) == 0 {
+			return nil, Errorf(protocol.CodeUnsupported, "resource type %q does not declare a natural key", typeID)
+		}
+		resp, herr := rt.finder.Find(ctx, &FindRequest{RequestInfo: info, Config: config, Planned: planned})
+		if herr != nil {
+			return nil, handlerError(herr)
+		}
+		if resp == nil {
+			return nil, Errorf(protocol.CodeInternal, "find handler returned no response")
+		}
+		state, private = resp.State, resp.Private
 	case protocol.OpImport:
 		if rt.importer == nil || !rt.def.Lifecycle.Import {
 			return nil, Errorf(protocol.CodeUnsupported, "resource type %q does not support import", typeID)
@@ -108,7 +156,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 	if err != nil {
 		return nil, Errorf(protocol.CodeInternal, "%s handler for %q returned invalid state: %v", op, typeID, err)
 	}
-	if op == protocol.OpCreate || op == protocol.OpUpdate {
+	if op == protocol.OpCreate || op == protocol.OpUpdate || op == protocol.OpLookup || op == protocol.OpPoll {
 		if err := checkConsistent(rt.def.Attributes, planned, raw, false); err != nil {
 			return nil, Errorf(protocol.CodeInternal, "%s handler for %q changed a planned value: %v", op, typeID, err)
 		}
@@ -131,6 +179,9 @@ func (f *Frozen) ServeDataSource(ctx context.Context, typeID string, req *protoc
 	}
 	config, err := object(req.Config, req.UnknownPaths, "config")
 	if err != nil {
+		return nil, err
+	}
+	if err := checkInput(dt.def.Attributes, config, "config"); err != nil {
 		return nil, err
 	}
 	resp, herr := dt.handler.Read(ctx, &DataSourceReadRequest{RequestInfo: RequestInfo{Contract: req.Contract, RequestID: req.RequestID}, Config: config})
@@ -275,6 +326,13 @@ func encodeState(attrs map[string]*schema.Attribute, state any, isResource bool)
 }
 
 func checkObject(attrs map[string]*schema.Attribute, m map[string]any, prefix string) error {
+	return checkObjectMode(attrs, m, prefix, true)
+}
+
+// checkObjectMode type-checks an object; when strict, required attributes
+// must not be null (outputs), otherwise nulls are allowed anywhere (inputs,
+// where unknown values travel as null).
+func checkObjectMode(attrs map[string]*schema.Attribute, m map[string]any, prefix string, strict bool) error {
 	for k := range m {
 		if _, ok := attrs[k]; !ok {
 			return fmt.Errorf("%s/%s: attribute is not defined in the schema", prefix, k)
@@ -285,12 +343,12 @@ func checkObject(attrs map[string]*schema.Attribute, m map[string]any, prefix st
 		v := m[name]
 		p := prefix + "/" + name
 		if v == nil {
-			if a.Required {
+			if a.Required && strict {
 				return fmt.Errorf("%s: required attribute is null", p)
 			}
 			continue
 		}
-		if err := checkProtocolValue(a, a.Spec(), v, p); err != nil {
+		if err := checkValueMode(a, a.Spec(), v, p, strict); err != nil {
 			return err
 		}
 	}
@@ -300,6 +358,10 @@ func checkObject(attrs map[string]*schema.Attribute, m map[string]any, prefix st
 // checkProtocolValue type-checks a wire value. Unlike schema defaults, wire
 // numbers are JSON numbers.
 func checkProtocolValue(a *schema.Attribute, t *schema.TypeSpec, v any, p string) error {
+	return checkValueMode(a, t, v, p, true)
+}
+
+func checkValueMode(a *schema.Attribute, t *schema.TypeSpec, v any, p string, strict bool) error {
 	if v == nil {
 		return nil
 	}
@@ -335,9 +397,12 @@ func checkProtocolValue(a *schema.Attribute, t *schema.TypeSpec, v any, p string
 		}
 		for i, e := range arr {
 			if e == nil {
+				if !strict {
+					continue
+				}
 				return fmt.Errorf("%s/%d: collection elements must not be null", p, i)
 			}
-			if err := checkElem(a, t.Element, e, fmt.Sprintf("%s/%d", p, i)); err != nil {
+			if err := checkElemMode(a, t.Element, e, fmt.Sprintf("%s/%d", p, i), strict); err != nil {
 				return err
 			}
 		}
@@ -348,9 +413,12 @@ func checkProtocolValue(a *schema.Attribute, t *schema.TypeSpec, v any, p string
 		}
 		for k, e := range m {
 			if e == nil {
+				if !strict {
+					continue
+				}
 				return fmt.Errorf("%s/%s: map values must not be null", p, k)
 			}
-			if err := checkElem(a, t.Element, e, p+"/"+k); err != nil {
+			if err := checkElemMode(a, t.Element, e, p+"/"+k, strict); err != nil {
 				return err
 			}
 		}
@@ -360,14 +428,14 @@ func checkProtocolValue(a *schema.Attribute, t *schema.TypeSpec, v any, p string
 			return fmt.Errorf("%s: expected object, got %T", p, v)
 		}
 		if a != nil && a.Type == schema.TypeNested {
-			return checkObject(a.Attributes, m, p)
+			return checkObjectMode(a.Attributes, m, p, strict)
 		}
 		for k, e := range m {
 			ft, ok := t.Fields[k]
 			if !ok {
 				return fmt.Errorf("%s/%s: unknown object field", p, k)
 			}
-			if err := checkProtocolValue(nil, ft, e, p+"/"+k); err != nil {
+			if err := checkValueMode(nil, ft, e, p+"/"+k, strict); err != nil {
 				return err
 			}
 		}
@@ -380,14 +448,39 @@ func checkProtocolValue(a *schema.Attribute, t *schema.TypeSpec, v any, p string
 // checkElem checks a collection element; elements of nested collections
 // are objects validated against the nested attributes.
 func checkElem(a *schema.Attribute, t *schema.TypeSpec, e any, p string) error {
+	return checkElemMode(a, t, e, p, true)
+}
+
+func checkElemMode(a *schema.Attribute, t *schema.TypeSpec, e any, p string, strict bool) error {
 	if a != nil && a.Type == schema.TypeNested {
 		m, ok := e.(map[string]any)
 		if !ok {
 			return fmt.Errorf("%s: expected object, got %T", p, e)
 		}
-		return checkObject(a.Attributes, m, p)
+		return checkObjectMode(a.Attributes, m, p, strict)
 	}
-	return checkProtocolValue(nil, t, e, p)
+	return checkValueMode(nil, t, e, p, strict)
+}
+
+// checkInput type-checks a request object (config, planned or prior)
+// against the schema, so mistyped input fails as invalid_argument at the
+// boundary rather than surfacing later as an invalid handler result.
+func checkInput(attrs map[string]*schema.Attribute, o value.Object, what string) error {
+	if o.IsNull() {
+		return nil
+	}
+	v, err := decodeGeneric(o.JSON())
+	if err != nil {
+		return InvalidArgument("", "Malformed request", what+": "+err.Error())
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return InvalidArgument("", "Malformed request", what+" must be a JSON object")
+	}
+	if err := checkObjectMode(attrs, m, "", false); err != nil {
+		return InvalidArgument("", "Request does not match the contract", what+": "+err.Error())
+	}
+	return nil
 }
 
 // checkConsistent verifies that every known planned top-level value is
@@ -528,4 +621,85 @@ func equalStrings(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// pendingOr turns a *PendingError from an async resource into a 202-style
+// response; any other error goes through handlerError.
+func pendingOr(rt *resourceType, typeID string, herr error, planned value.Object) (*protocol.ResourceResponse, error) {
+	var p *PendingError
+	if !errors.As(herr, &p) {
+		return nil, handlerError(herr)
+	}
+	if rt.poller == nil || !rt.def.Lifecycle.Async {
+		return nil, Errorf(protocol.CodeInternal, "handler for %q returned a pending operation, but the resource does not declare lifecycle.async", typeID)
+	}
+	if p.ID == "" {
+		return nil, Errorf(protocol.CodeInternal, "handler for %q returned a pending operation without an id", typeID)
+	}
+	resp := &protocol.ResourceResponse{Operation: &protocol.Operation{ID: p.ID, Message: p.Message}}
+	if p.PollAfter > 0 {
+		resp.Operation.PollAfter = int((p.PollAfter + time.Second - 1) / time.Second)
+	}
+	if p.State != nil {
+		// A partial state is best effort: merge known planned values and
+		// drop it if it still does not conform (for example a required
+		// value that is unknown until apply).
+		if raw, err := partialState(rt.def.Attributes, p.State, planned); err == nil {
+			resp.State = raw
+			if priv, err := encodePrivate(p.Private); err == nil {
+				resp.Private = priv
+			}
+		}
+	}
+	return resp, nil
+}
+
+func partialState(attrs map[string]*schema.Attribute, state any, planned value.Object) (json.RawMessage, error) {
+	b, err := json.Marshal(state)
+	if err != nil {
+		return nil, err
+	}
+	v, err := decodeGeneric(b)
+	if err != nil {
+		return nil, err
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, errors.New("partial state must be a JSON object")
+	}
+	if !planned.IsNull() {
+		pm, err := planned.Map()
+		if err == nil {
+			for name, pv := range pm {
+				if m[name] == nil && pv != nil && !planned.IsUnknown("/"+name) && !hasUnknownBelow(planned, "/"+name) {
+					m[name] = pv
+				}
+			}
+		}
+	}
+	return encodeState(attrs, m, true)
+}
+
+// CheckResourceState validates a gateway's resource state against a
+// definition the way the SDK validates handler results: no unknown
+// attributes, correct types, no null required values or null collection
+// elements. It returns the state with absent attributes filled with null.
+// Conformance tooling uses it to check gateways written in any language.
+func CheckResourceState(def *schema.Resource, raw json.RawMessage) (json.RawMessage, error) {
+	return encodeState(def.Attributes, json.RawMessage(raw), true)
+}
+
+// CheckDataSourceState is CheckResourceState for data sources.
+func CheckDataSourceState(def *schema.DataSource, raw json.RawMessage) (json.RawMessage, error) {
+	return encodeState(def.Attributes, json.RawMessage(raw), false)
+}
+
+// CheckPlannedPreserved reports whether every known top-level value of
+// planned (with unknownPaths) is returned unchanged in state.
+func CheckPlannedPreserved(attrs map[string]*schema.Attribute, planned json.RawMessage, unknownPaths []string, state json.RawMessage) error {
+	p, err := value.FromJSON(planned, unknownPaths)
+	if err != nil {
+		return err
+	}
+	return checkConsistent(attrs, p, state, false)
 }

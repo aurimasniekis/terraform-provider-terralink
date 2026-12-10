@@ -1,0 +1,64 @@
+package link_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
+)
+
+type echo struct{}
+
+func (echo) Create(_ context.Context, r *link.CreateRequest) (*link.CreateResponse, error) {
+	return &link.CreateResponse{State: r.Planned}, nil
+}
+func (echo) Read(_ context.Context, r *link.ReadRequest) (*link.ReadResponse, error) {
+	return &link.ReadResponse{State: r.Prior}, nil
+}
+func (echo) Update(_ context.Context, r *link.UpdateRequest) (*link.UpdateResponse, error) {
+	return &link.UpdateResponse{State: r.Planned}, nil
+}
+func (echo) Delete(context.Context, *link.DeleteRequest) error { return nil }
+
+func TestMistypedInputIsInvalidArgument(t *testing.T) {
+	l := link.New(link.Info{ID: "t", Name: "T", Version: "1.0.0"})
+	_ = l.Resource("thing", schema.Resource{
+		Identity:  schema.Identity{Attributes: []string{"n"}},
+		Lifecycle: schema.Lifecycle{Update: true},
+		Attributes: map[string]*schema.Attribute{
+			"n":    {Type: schema.TypeString, Required: true},
+			"cpu":  {Type: schema.TypeNumber, Optional: true},
+			"tags": {Type: schema.TypeList, Element: &schema.TypeSpec{Type: schema.TypeString}, Optional: true},
+		},
+	}, echo{})
+	f, err := l.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := protocol.Contract{Link: "t", Version: "1.0.0", Digest: f.Digest()}
+	cases := map[string]string{
+		"string for number":  `{"n":"a","cpu":"1.5","tags":null}`,
+		"unknown attribute":  `{"n":"a","cpu":null,"tags":null,"x":1}`,
+		"number for string":  `{"n":1,"cpu":null,"tags":null}`,
+		"wrong element type": `{"n":"a","cpu":null,"tags":[1]}`,
+	}
+	for name, planned := range cases {
+		_, err := f.ServeResource(context.Background(), "thing", protocol.OpCreate, &protocol.ResourceRequest{
+			Protocol: protocol.Version, Contract: c, Config: json.RawMessage(planned), Planned: json.RawMessage(planned)})
+		var le *link.Error
+		if !errors.As(err, &le) || le.Code != protocol.CodeInvalidArgument {
+			t.Errorf("%s: got %v, want invalid_argument", name, err)
+		}
+	}
+	// Unknown planned values travel as null and are accepted.
+	_, err = f.ServeResource(context.Background(), "thing", protocol.OpCreate, &protocol.ResourceRequest{
+		Protocol: protocol.Version, Contract: c, Config: json.RawMessage(`{"n":null,"cpu":1.5,"tags":["a"]}`),
+		Planned: json.RawMessage(`{"n":"x","cpu":1.5,"tags":["a"]}`)})
+	if err != nil {
+		t.Fatalf("valid request rejected: %v", err)
+	}
+}

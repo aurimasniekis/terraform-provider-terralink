@@ -37,6 +37,11 @@ const (
 	OpUpdate = "update"
 	OpDelete = "delete"
 	OpImport = "import"
+	// OpPoll checks an asynchronous operation (lifecycle.async).
+	OpPoll = "poll"
+	// OpLookup finds an instance by its natural key (lifecycle.natural_key)
+	// after a create whose outcome is unknown.
+	OpLookup = "lookup"
 )
 
 // Contract identifies the frozen Link contract a request was made under.
@@ -114,6 +119,11 @@ type ResourceRequest struct {
 	Private json.RawMessage `json:"private,omitempty"`
 	// ImportID is the user-supplied import identifier (import only).
 	ImportID string `json:"import_id,omitempty"`
+	// OperationID identifies the asynchronous operation being polled (poll).
+	OperationID string `json:"operation_id,omitempty"`
+	// Operation is the operation that started it: create, update or delete
+	// (poll).
+	Operation string `json:"operation,omitempty"`
 }
 
 // ResourceResponse is the success response for resource operations.
@@ -123,6 +133,11 @@ type ResourceResponse struct {
 	State json.RawMessage `json:"state,omitempty"`
 	// Private is opaque gateway data to persist with the instance.
 	Private json.RawMessage `json:"private,omitempty"`
+	// Operation is set, with HTTP status 202, when the gateway accepted the
+	// request but has not finished it (lifecycle.async). State may then hold
+	// a partial state (for example the new id); the provider polls with
+	// OpPoll until the response has no Operation.
+	Operation *Operation `json:"operation,omitempty"`
 	// Diagnostics may carry warnings.
 	Diagnostics []Diagnostic `json:"diagnostics,omitempty"`
 }
@@ -236,4 +251,14 @@ func CodeForStatus(status int) string {
 // operations.
 func Retryable(code string) bool {
 	return code == CodeRateLimited || code == CodeUnavailable
+}
+
+// Operation describes an asynchronous operation in progress.
+type Operation struct {
+	// ID is opaque to the provider and sent back when polling.
+	ID string `json:"id"`
+	// PollAfter suggests how many seconds to wait before polling again.
+	PollAfter int `json:"poll_after,omitempty"`
+	// Message is a short human-readable progress note.
+	Message string `json:"message,omitempty"`
 }

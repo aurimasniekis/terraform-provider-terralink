@@ -31,6 +31,7 @@ export default defineConfig({
         items: [
           { text: 'Go SDK', link: '/authoring/go-sdk' },
           { text: 'Schema reference', link: '/authoring/schema' },
+          { text: 'Conformance', link: '/authoring/conformance' },
         ],
       },
       {
@@ -53,6 +54,7 @@ export default defineConfig({
           { text: 'ADR 0007: Canonical digest', link: '/architecture/adr/0007-canonical-digest' },
           { text: 'ADR 0008: Type prefix', link: '/architecture/adr/0008-type-prefix' },
           { text: 'ADR 0009: Write retries', link: '/architecture/adr/0009-write-retries' },
+          { text: 'ADR 0010: Async operations and recovery', link: '/architecture/adr/0010-async-and-recovery' },
         ],
       },
     ],

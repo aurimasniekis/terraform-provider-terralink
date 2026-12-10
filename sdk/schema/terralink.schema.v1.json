@@ -142,9 +142,9 @@
         "update": { "type": "boolean" },
         "import": { "type": "boolean" },
         "idempotent_create": { "type": "boolean" },
-        "natural_key": { "type": "array", "items": { "$ref": "#/$defs/AttributeName" }, "description": "Reserved; rejected until supported." },
-        "read_after_write": { "type": "string", "description": "Reserved; rejected until supported." },
-        "async": { "type": "boolean", "description": "Reserved; rejected until supported." }
+        "natural_key": { "type": "array", "items": { "$ref": "#/$defs/AttributeName" }, "description": "See the schema reference." },
+        "read_after_write": { "type": "string", "description": "See the schema reference." },
+        "async": { "type": "boolean", "description": "See the schema reference." }
       }
     },
     "DataSource": {

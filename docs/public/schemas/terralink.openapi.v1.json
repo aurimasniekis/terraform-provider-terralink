@@ -1,0 +1,1014 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Terralink protocol",
+    "version": "1",
+    "summary": "Protocol v1 between the Terralink Terraform provider and Link gateways.",
+    "description": "Paths are relative to the gateway endpoint configured in the provider block. Authentication is defined by each gateway; the provider forwards the headers configured in its provider block. See https://aurimasniekis.github.io/terraform-provider-terralink/reference/protocol for semantics (retries, idempotency, consistency rules).",
+    "license": {
+      "name": "MPL-2.0",
+      "identifier": "MPL-2.0"
+    }
+  },
+  "paths": {
+    "/.well-known/terralink": {
+      "get": {
+        "operationId": "discover",
+        "summary": "Lists protocol versions, Links and served contracts.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Discovery"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Discovery is optional.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terralink/v1/links/{link}/schema": {
+      "get": {
+        "operationId": "getSchema",
+        "summary": "The current Link definition (optional; for gateway-hosted sources).",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,31}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link definition document (terralink.schema/v1).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://aurimasniekis.github.io/terraform-provider-terralink/schemas/terralink.schema.v1.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terralink/v1/links/{link}/schemas/{digest}": {
+      "get": {
+        "operationId": "getSchemaByDigest",
+        "summary": "A specific served Link definition (optional).",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,31}$"
+            }
+          },
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Contract digest: sha256 of the canonical (RFC 8785) Link definition."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link definition document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://aurimasniekis.github.io/terraform-provider-terralink/schemas/terralink.schema.v1.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terralink/v1/links/{link}/handshake": {
+      "post": {
+        "operationId": "handshake",
+        "summary": "Checks that the gateway serves the caller's contract.",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,31}$"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Correlation id, echoed back."
+          },
+          {
+            "name": "Traceparent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "W3C trace context."
+          },
+          {
+            "name": "Terralink-Contract",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Contract digest: sha256 of the canonical (RFC 8785) Link definition."
+            },
+            "description": "The contract digest, for routing and logging; the body is authoritative."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandshakeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandshakeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: malformed request or values that do not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated (how callers authenticate is up to the gateway).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflict, or incompatible_contract when the gateway does not serve the requested contract digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited; honour Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable; honour Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terralink/v1/links/{link}/resources/{type}/{operation}": {
+      "post": {
+        "operationId": "resourceOperation",
+        "summary": "Runs a resource operation.",
+        "description": "create, read, update, delete and import implement the Terraform lifecycle. poll checks an asynchronous operation (types declaring lifecycle.async). lookup finds an instance by its natural key (types declaring lifecycle.natural_key) after a create whose outcome is unknown.",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,31}$"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          {
+            "name": "operation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "create",
+                "read",
+                "update",
+                "delete",
+                "import",
+                "poll",
+                "lookup"
+              ]
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Correlation id, echoed back."
+          },
+          {
+            "name": "Traceparent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "W3C trace context."
+          },
+          {
+            "name": "Terralink-Contract",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Contract digest: sha256 of the canonical (RFC 8785) Link definition."
+            },
+            "description": "The contract digest, for routing and logging; the body is authoritative."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Mirrors idempotency_key."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResourceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The operation finished.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "An asynchronous operation is in progress; the response carries operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: malformed request or values that do not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated (how callers authenticate is up to the gateway).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflict, or incompatible_contract when the gateway does not serve the requested contract digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited; honour Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unsupported: the type does not support the operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable; honour Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/terralink/v1/links/{link}/data-sources/{type}/read": {
+      "post": {
+        "operationId": "readDataSource",
+        "summary": "Reads a data source.",
+        "parameters": [
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{0,31}$"
+            }
+          },
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Correlation id, echoed back."
+          },
+          {
+            "name": "Traceparent",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "W3C trace context."
+          },
+          {
+            "name": "Terralink-Contract",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "Contract digest: sha256 of the canonical (RFC 8785) Link definition."
+            },
+            "description": "The contract digest, for routing and logging; the body is authoritative."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataSourceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataSourceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_argument: malformed request or values that do not match the contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated (how callers authenticate is up to the gateway).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: unknown Link or type, or the object does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "conflict, or incompatible_contract when the gateway does not serve the requested contract digest.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited; honour Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "unsupported: the type does not support the operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable; honour Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Contract": {
+        "type": "object",
+        "required": [
+          "link",
+          "version",
+          "digest"
+        ],
+        "additionalProperties": false,
+        "description": "Identifies the exact Link definition the caller planned with.",
+        "properties": {
+          "link": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{0,31}$"
+          },
+          "version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "Contract digest: sha256 of the canonical (RFC 8785) Link definition."
+          }
+        }
+      },
+      "Discovery": {
+        "type": "object",
+        "required": [
+          "protocols",
+          "links"
+        ],
+        "properties": {
+          "protocols": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DiscoveryLink"
+            }
+          }
+        }
+      },
+      "DiscoveryLink": {
+        "type": "object",
+        "required": [
+          "name",
+          "contracts"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscoveryVersion"
+            }
+          }
+        }
+      },
+      "DiscoveryVersion": {
+        "type": "object",
+        "required": [
+          "version",
+          "digest"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "Contract digest: sha256 of the canonical (RFC 8785) Link definition."
+          }
+        }
+      },
+      "HandshakeRequest": {
+        "type": "object",
+        "required": [
+          "protocol",
+          "contract"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "const": "1"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/Contract"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "HandshakeResponse": {
+        "type": "object",
+        "required": [
+          "protocol",
+          "contract"
+        ],
+        "properties": {
+          "protocol": {
+            "type": "string"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/Contract"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ResourceRequest": {
+        "type": "object",
+        "required": [
+          "protocol",
+          "contract",
+          "request_id"
+        ],
+        "additionalProperties": false,
+        "description": "Envelope for every resource operation. Which fields are set depends on the operation; see the protocol reference.",
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "const": "1"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/Contract"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "description": "create only, for types declaring lifecycle.idempotent_create. Retries of the same create reuse the key."
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the caller stops waiting (RFC 3339)."
+          },
+          "config": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Configuration values; null where not configured."
+          },
+          "prior": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Current state (read, update, delete, poll)."
+          },
+          "planned": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Planned state (create, update, lookup, poll). Unknown values are null and listed in unknown_paths."
+          },
+          "unknown_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "JSON Pointers of planned values unknown until apply."
+          },
+          "private": {
+            "description": "Opaque value the gateway returned earlier for this instance."
+          },
+          "import_id": {
+            "type": "string",
+            "description": "import only."
+          },
+          "operation_id": {
+            "type": "string",
+            "description": "poll only: the id of the operation to check."
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "delete"
+            ],
+            "description": "poll only: the operation being polled."
+          }
+        }
+      },
+      "ResourceResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Complete state, omitted for delete and while an operation is pending (where it may be a partial state)."
+          },
+          "private": {
+            "description": "Opaque value stored by Terraform and sent back with later requests."
+          },
+          "operation": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            }
+          }
+        }
+      },
+      "Operation": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "description": "An asynchronous operation in progress (HTTP 202). Poll with the poll operation until a response has no operation.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "poll_after": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Suggested seconds before the next poll."
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "DataSourceRequest": {
+        "type": "object",
+        "required": [
+          "protocol",
+          "contract",
+          "request_id",
+          "config"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "protocol": {
+            "type": "string",
+            "const": "1"
+          },
+          "contract": {
+            "$ref": "#/components/schemas/Contract"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "config": {
+            "type": "object"
+          },
+          "unknown_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DataSourceResponse": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "object"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            }
+          }
+        }
+      },
+      "Diagnostic": {
+        "type": "object",
+        "required": [
+          "severity",
+          "summary"
+        ],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "conflict",
+              "invalid_argument",
+              "unauthenticated",
+              "permission_denied",
+              "rate_limited",
+              "unavailable",
+              "incompatible_contract",
+              "unsupported",
+              "internal"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "JSON Pointer to the attribute concerned."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "diagnostics"
+        ],
+        "properties": {
+          "diagnostics": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            }
+          },
+          "retry_after": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds; mirrors the Retry-After header."
+          }
+        }
+      }
+    }
+  }
+}

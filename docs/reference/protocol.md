@@ -2,6 +2,8 @@
 
 The Terralink protocol is plain HTTP+JSON. Any service, in any language, can implement it. The Go SDK (`sdk/gateway`) is one implementation.
 
+A machine-readable description is published as [OpenAPI 3.1](/schemas/terralink.openapi.v1.json). Tests keep it in sync with the reference gateway's routes and wire types. The [conformance suite](../authoring/conformance.md) checks any implementation from the outside.
+
 All paths are relative to the `endpoint` configured in the provider block. A gateway may be mounted under a path prefix; for example, `endpoint = "https://api.example.com/terraform"` gives `https://api.example.com/terraform/terralink/v1/...`.
 
 ## Conventions
@@ -13,7 +15,7 @@ All paths are relative to the `endpoint` configured in the provider block. A gat
   - Numbers are JSON number literals and must be decoded without loss (`int64` attributes are integers).
   - Sets are JSON arrays in any order.
 - **Unknown values** (Terraform's "known after apply") are sent as `null`. Their location is listed in `unknown_paths` as RFC 6901 JSON Pointers, for example `/id` or `/tags/team`.
-- Gateways must reject unknown request fields. Unknown response attributes are rejected by the provider.
+- Gateways must reject unknown request fields, and values that do not match the contract (`400 invalid_argument`). Unknown response attributes are rejected by the provider.
 - Authentication is outside the protocol. The provider sends the `headers` configured in the provider block on every request. Gateways decide what they mean.
 
 ### Headers
@@ -33,7 +35,7 @@ All paths are relative to the `endpoint` configured in the provider block. A gat
 | `GET /terralink/v1/links/{link}/schema` | The current schema document (optional; for gateway-hosted definitions) |
 | `GET /terralink/v1/links/{link}/schemas/{digest}` | A specific contract's document (optional) |
 | `POST /terralink/v1/links/{link}/handshake` | Compatibility check, called once per provider configuration |
-| `POST /terralink/v1/links/{link}/resources/{type}/{op}` | `op` is `create`, `read`, `update`, `delete` or `import` |
+| `POST /terralink/v1/links/{link}/resources/{type}/{op}` | `op` is `create`, `read`, `update`, `delete`, `import`, `poll` or `lookup` |
 | `POST /terralink/v1/links/{link}/data-sources/{type}/read` | Data source read |
 
 ### Discovery
@@ -75,7 +77,9 @@ Request envelope:
   "planned": { },
   "unknown_paths": ["/id", "/created_at"],
   "private": { },
-  "import_id": "wdg-0123456789ab"
+  "import_id": "wdg-0123456789ab",
+  "operation": "create",
+  "operation_id": "op-42"
 }
 ```
 
@@ -86,14 +90,53 @@ Request envelope:
 | `update` | `config`, `planned`, `unknown_paths`, `prior`, `private` | full `state` |
 | `delete` | `prior`, `private` | empty body. `not_found` is treated as success. |
 | `import` | `import_id` | full `state` |
+| `poll` | `operation`, `operation_id`, and the fields of the operation being polled | as for that operation, or still pending |
+| `lookup` | `config`, `planned`, `unknown_paths` | full `state` of the instance with the planned natural key, or `not_found` |
 
-Response envelope: `{"state": {...}, "private": {...}, "diagnostics": [...]}`.
+Response envelope: `{"state": {...}, "private": {...}, "operation": {...}, "diagnostics": [...]}`.
 
 Rules for the returned state:
 
 - `state` contains every attribute of the type. Missing attributes are treated as null.
 - Every **known** value in `planned` must be returned unchanged. Only values listed in `unknown_paths` may be filled in. A changed value is a gateway bug and is reported to the user as such.
 - `private` is opaque JSON that the provider stores and sends back with later operations on the same object. Use it for ETags and similar data.
+
+### Asynchronous operations
+
+Types that declare `lifecycle.async` may answer `create`, `update` or `delete` with **`202 Accepted`** and an `operation` instead of finishing:
+
+```json
+{
+  "operation": { "id": "op-42", "poll_after": 5, "message": "provisioning" },
+  "state": { "id": "job-7", "name": "nightly", "status": null }
+}
+```
+
+- `operation.id` identifies the work. `poll_after` suggests seconds until the next poll. The provider clamps it to 1–60 s and defaults to 2 s.
+- `state` is optional on a pending create. It is a **partial state**: the provider keeps it, merged with known planned values, if the operation outlives `operation_timeout`, so Terraform tracks the object.
+- The provider then calls `poll` with `operation` (`create`, `update` or `delete`), `operation_id`, and the same `config`, `planned`, `prior` and `private` as the original request. The gateway answers `202` with an `operation` while the work continues, and `200` with the final result when it is done. A finished `create`/`update` follows the same state rules as a synchronous one. A finished `delete` returns an empty body, and `not_found` also counts as finished.
+- An operation that fails returns an error response from `poll`.
+
+If an operation does not finish within the provider's `operation_timeout` (default 20 minutes):
+
+| Operation | What the provider does |
+|---|---|
+| `create` | If a partial state with the object's identity is available, it saves it (Terraform marks the resource tainted) and records the operation. The next refresh polls again and stores the final state. Without a partial state, the user is told to import the object once it exists. |
+| `update` | It keeps the prior state and records the operation. The next refresh polls again and stores the result. |
+| `delete` | The apply fails, and the resource stays in state. Running destroy again repeats the delete, which must be safe for an object already being deleted. |
+
+### Natural-key recovery
+
+A type can declare `lifecycle.natural_key`: required attributes that together uniquely identify an instance, such as a bucket name. If a `create` request reaches the gateway but its response is lost, the provider cannot know whether the object exists. For these types it calls `lookup` with the original `config` and `planned`:
+
+- **Found:** the gateway returns the instance's full state, and the provider adopts it with a warning instead of creating a duplicate. The returned state must keep every known planned value, as for `create`.
+- **`not_found`:** the provider retries the create once.
+
+The gateway **must** enforce uniqueness of the natural key, by answering `conflict` to a second create with the same key. Otherwise a slow original request and the retry could both succeed.
+
+### Eventual consistency
+
+A type can declare `lifecycle.read_after_write` (a Go duration up to `10m`, such as `"30s"`). When a `read` within that window after a create or update returns `not_found`, the provider retries with backoff until the window ends, instead of concluding the object was deleted.
 
 ### Data source read
 
@@ -138,4 +181,6 @@ Error responses use a non-2xx status and this body:
 - `read`, `update`, `delete`, `handshake` and data source reads are retried on transport failures (including lost responses), and on `rate_limited` and `unavailable`.
 - `create` is retried only when the request provably was not processed (a connection failure before sending, or `rate_limited`/`unavailable`), **unless** the type declares `lifecycle.idempotent_create`. In that case every transient failure is retried with the same `Idempotency-Key`.
 
-Backoff starts at 500 ms, doubles with jitter up to 10 s, and honours `Retry-After` up to 60 s. The provider never follows redirects for these calls.
+- `poll` and `lookup` are retried like `read`.
+
+Backoff starts at 500 ms, doubles with jitter up to 10 s, and honours `Retry-After` up to 60 s. The provider never follows redirects for these calls. Cancelling Terraform (Ctrl-C) stops in-flight requests and backoff immediately.

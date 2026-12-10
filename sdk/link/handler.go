@@ -3,6 +3,8 @@ package link
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"time"
 
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/value"
@@ -127,4 +129,96 @@ type DataSourceReadRequest struct {
 // DataSourceReadResponse returns every attribute of the data source.
 type DataSourceReadResponse struct {
 	State any
+}
+
+// PendingError reports, from Create, Update, Delete or Poll, that an
+// operation was accepted but has not finished. It is only valid for
+// resources that declare lifecycle.async and implement Poller. The
+// provider polls until Poll returns a result or an error.
+type PendingError struct {
+	// ID identifies the operation; it is passed back to Poll.
+	ID string
+	// PollAfter suggests the delay before the next poll (default 2s).
+	PollAfter time.Duration
+	// State is an optional partial state, typically holding the new id,
+	// so Terraform can track the instance if the operation outlives the
+	// provider's operation timeout. Known planned values are merged in.
+	State any
+	// Private is optional data stored with the partial state.
+	Private any
+	// Message is a short progress note shown in logs.
+	Message string
+}
+
+func (p *PendingError) Error() string {
+	return fmt.Sprintf("operation %s still in progress", p.ID)
+}
+
+// Pending starts a PendingError for operation id.
+func Pending(id string) *PendingError { return &PendingError{ID: id} }
+
+// WithState attaches a partial state.
+func (p *PendingError) WithState(state any) *PendingError { c := *p; c.State = state; return &c }
+
+// WithPollAfter sets the suggested polling delay.
+func (p *PendingError) WithPollAfter(d time.Duration) *PendingError {
+	c := *p
+	c.PollAfter = d
+	return &c
+}
+
+// WithMessage sets a progress note.
+func (p *PendingError) WithMessage(format string, args ...any) *PendingError {
+	c := *p
+	c.Message = fmt.Sprintf(format, args...)
+	return &c
+}
+
+// Poller is implemented by handlers of lifecycle.async resources.
+type Poller interface {
+	// Poll returns the final result of an operation, a *PendingError while
+	// it is still running, or the error it failed with. For a finished
+	// delete the response may be nil.
+	Poll(ctx context.Context, req *PollRequest) (*PollResponse, error)
+}
+
+// PollRequest identifies the operation being polled. Config, Planned and
+// Prior are those of the request that started it.
+type PollRequest struct {
+	RequestInfo
+	// Operation is "create", "update" or "delete".
+	Operation   string
+	OperationID string
+	Config      value.Object
+	Planned     value.Object
+	Prior       value.Object
+	Private     json.RawMessage
+}
+
+// PollResponse is the final result of a create or update.
+type PollResponse struct {
+	State   any
+	Private any
+}
+
+// Finder is implemented by handlers of resources that declare
+// lifecycle.natural_key. After a create whose outcome is unknown, the
+// provider calls Find to check whether the instance was created.
+type Finder interface {
+	// Find returns the instance whose natural-key attributes equal those
+	// in req.Planned, or NotFound.
+	Find(ctx context.Context, req *FindRequest) (*FindResponse, error)
+}
+
+// FindRequest carries the planned values of the create being recovered.
+type FindRequest struct {
+	RequestInfo
+	Config  value.Object
+	Planned value.Object
+}
+
+// FindResponse returns the full state of the found instance.
+type FindResponse struct {
+	State   any
+	Private any
 }

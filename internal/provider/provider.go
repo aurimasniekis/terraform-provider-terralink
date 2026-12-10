@@ -24,6 +24,9 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
 )
 
+// DefaultOperationTimeout bounds waiting for asynchronous operations.
+const DefaultOperationTimeout = 20 * time.Minute
+
 // DefaultAddress is the provider's source address on the public Terraform
 // Registry. Builds for other registries can override it (see main.go).
 const DefaultAddress = "registry.terraform.io/aurimasniekis/terralink"
@@ -107,6 +110,10 @@ func (p *Provider) Schema(_ context.Context, _ provider.SchemaRequest, resp *pro
 				Optional:    true,
 				Description: "Per-request timeout as a Go duration (default 30s).",
 			},
+			"operation_timeout": pschema.StringAttribute{
+				Optional:    true,
+				Description: "How long to wait for asynchronous Link operations to finish, as a Go duration (default 20m). If an operation outlives it, Terralink records what it knows in state and resumes waiting on the next refresh.",
+			},
 			"max_retries": pschema.Int64Attribute{
 				Optional:    true,
 				Description: "Retries for transient failures of safe operations (default 3). Non-idempotent creates are only retried when the request provably did not reach the gateway.",
@@ -137,6 +144,7 @@ type providerModel struct {
 	Headers       types.Map    `tfsdk:"headers"`
 	Timeout       types.String `tfsdk:"timeout"`
 	MaxRetries    types.Int64  `tfsdk:"max_retries"`
+	OpTimeout     types.String `tfsdk:"operation_timeout"`
 	CAPEM         types.String `tfsdk:"ca_pem"`
 	TLSServerName types.String `tfsdk:"tls_server_name"`
 }
@@ -145,6 +153,8 @@ type providerModel struct {
 type instance struct {
 	linkID string
 	client *client.Client
+	// opTimeout bounds waiting for asynchronous operations.
+	opTimeout time.Duration
 	// unknown is set when the configuration depends on values not known
 	// yet; operations that need the gateway then fail with guidance.
 	unknown bool
@@ -210,6 +220,15 @@ func (p *Provider) Configure(ctx context.Context, req provider.ConfigureRequest,
 		}
 		timeout = d
 	}
+	opTimeout := DefaultOperationTimeout
+	if v := m.OpTimeout.ValueString(); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			resp.Diagnostics.AddAttributeError(path.Root("operation_timeout"), "Invalid operation_timeout", "operation_timeout must be a positive Go duration such as 20m or 1h.")
+			return
+		}
+		opTimeout = d
+	}
 	retries := client.DefaultMaxRetries
 	if !m.MaxRetries.IsNull() && !m.MaxRetries.IsUnknown() {
 		retries = int(m.MaxRetries.ValueInt64())
@@ -241,6 +260,7 @@ func (p *Provider) Configure(ctx context.Context, req provider.ConfigureRequest,
 		"terralink_link_version": l.Version(), "terralink_contract": l.Digest(), "terralink_endpoint": c.Endpoint(),
 	})
 	inst.client = c
+	inst.opTimeout = opTimeout
 }
 
 // Resources implements provider.Provider.

@@ -162,8 +162,11 @@ func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, r
 		pr.IdempotencyKey = client.NewID()
 	}
 	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpCreate), r.rt.typeID, protocol.OpCreate, pr, idempotent)
+	var ce *client.Error
+	if errors.As(err, &ce) && ce.Ambiguous && len(r.rt.def.Lifecycle.NaturalKey) > 0 {
+		out, err = r.recoverCreate(ctx, pr, &resp.Diagnostics)
+	}
 	if err != nil {
-		var ce *client.Error
 		if errors.As(err, &ce) && ce.Ambiguous {
 			resp.Diagnostics.AddError("Create outcome unknown for "+r.rt.typeName,
 				fmt.Sprintf("%v\n\nThe request may have reached %s and created the object even though no response arrived. "+
@@ -174,12 +177,36 @@ func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 	contract, _ := getAttr(req.Plan.Raw, ContractAttribute)
-	state, ok := r.decodeState(out.State, contract, req.Plan.Raw, &resp.Diagnostics, "create")
+	final, pending, err := r.await(ctx, protocol.OpCreate, *pr, out)
+	if err != nil && pending == nil {
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to create "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	if pending != nil {
+		saved := false
+		if len(pending.State) > 0 {
+			var d diag.Diagnostics
+			if state, ok := r.decodeState(pending.State, contract, tftypes.Value{}, &d, "create"); ok {
+				resp.State.Raw = state
+				setPrivate(ctx, resp.Private, pending.Private, &resp.Diagnostics)
+				setMeta(ctx, resp.Private, meta{PendingOp: protocol.OpCreate, PendingID: pending.Operation.ID}, &resp.Diagnostics)
+				saved = true
+			}
+		}
+		summary, detail := r.stillRunning(protocol.OpCreate, pending, saved)
+		if err != nil {
+			detail = err.Error() + "\n\n" + detail
+		}
+		resp.Diagnostics.AddError(summary, detail)
+		return
+	}
+	state, ok := r.decodeState(final.State, contract, req.Plan.Raw, &resp.Diagnostics, "create")
 	if !ok {
 		return
 	}
 	resp.State.Raw = state
-	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
+	setPrivate(ctx, resp.Private, final.Private, &resp.Diagnostics)
+	setMeta(ctx, resp.Private, written(), &resp.Diagnostics)
 }
 
 func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -193,7 +220,41 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 	priv, _ := req.Private.GetKey(ctx, privateKey)
-	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpRead), r.rt.typeID, protocol.OpRead, &protocol.ResourceRequest{Prior: prior, Private: priv}, false)
+	m := getMeta(ctx, req.Private)
+	contract, _ := getAttr(req.State.Raw, ContractAttribute)
+	base := protocol.ResourceRequest{Prior: prior, Private: priv}
+
+	if m.PendingID != "" && (m.PendingOp == protocol.OpCreate || m.PendingOp == protocol.OpUpdate) {
+		poll := base
+		poll.Operation, poll.OperationID = m.PendingOp, m.PendingID
+		res, err := r.inst.client.Resource(ctx, "poll "+m.PendingOp+" of "+r.rt.typeName, r.rt.typeID, protocol.OpPoll, &poll, true)
+		switch {
+		case err != nil && m.PendingOp == protocol.OpCreate && client.IsCode(err, protocol.CodeNotFound):
+			tflog.Info(ctx, "Terralink: pending create no longer exists; removing it from state")
+			resp.State.RemoveResource(ctx)
+			return
+		case err != nil:
+			addClientError(&resp.Diagnostics, path.Empty(), fmt.Sprintf("The pending %s of %s failed", m.PendingOp, r.rt.typeName), err, r.rt.link)
+			return
+		case res.Operation != nil:
+			resp.Diagnostics.AddWarning(fmt.Sprintf("%s of %s still in progress", m.PendingOp, r.rt.typeName),
+				fmt.Sprintf("Operation %s has not finished yet; Terralink keeps the last known state and checks again on the next refresh.", m.PendingID))
+			return
+		}
+		state, ok := r.decodeState(res.State, contract, tftypes.Value{}, &resp.Diagnostics, "read")
+		if !ok {
+			return
+		}
+		resp.State.Raw = state
+		setPrivate(ctx, resp.Private, res.Private, &resp.Diagnostics)
+		setMeta(ctx, resp.Private, written(), &resp.Diagnostics)
+		return
+	}
+
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpRead), r.rt.typeID, protocol.OpRead, &base, false)
+	if client.IsCode(err, protocol.CodeNotFound) {
+		out, err = r.readAfterWrite(ctx, m, &base)
+	}
 	if client.IsCode(err, protocol.CodeNotFound) {
 		tflog.Info(ctx, "Terralink: remote object no longer exists; removing it from state")
 		resp.State.RemoveResource(ctx)
@@ -203,7 +264,6 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		addClientError(&resp.Diagnostics, path.Empty(), "Failed to read "+r.rt.typeName, err, r.rt.link)
 		return
 	}
-	contract, _ := getAttr(req.State.Raw, ContractAttribute)
 	state, ok := r.decodeState(out.State, contract, tftypes.Value{}, &resp.Diagnostics, "read")
 	if !ok {
 		return
@@ -225,19 +285,32 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 	priv, _ := req.Private.GetKey(ctx, privateKey)
-	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpUpdate), r.rt.typeID, protocol.OpUpdate,
-		&protocol.ResourceRequest{Config: cfg, Planned: planned, Prior: prior, UnknownPaths: unknown, Private: priv}, false)
+	pr := protocol.ResourceRequest{Config: cfg, Planned: planned, Prior: prior, UnknownPaths: unknown, Private: priv}
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpUpdate), r.rt.typeID, protocol.OpUpdate, &pr, false)
 	if err != nil {
 		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link)
 		return
 	}
+	final, pending, err := r.await(ctx, protocol.OpUpdate, pr, out)
+	if err != nil && pending == nil {
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	if pending != nil {
+		resp.State.Raw = req.State.Raw
+		setMeta(ctx, resp.Private, meta{PendingOp: protocol.OpUpdate, PendingID: pending.Operation.ID}, &resp.Diagnostics)
+		summary, detail := r.stillRunning(protocol.OpUpdate, pending, true)
+		resp.Diagnostics.AddError(summary, detail)
+		return
+	}
 	contract, _ := getAttr(req.Plan.Raw, ContractAttribute)
-	state, ok := r.decodeState(out.State, contract, req.Plan.Raw, &resp.Diagnostics, "update")
+	state, ok := r.decodeState(final.State, contract, req.Plan.Raw, &resp.Diagnostics, "update")
 	if !ok {
 		return
 	}
 	resp.State.Raw = state
-	setPrivate(ctx, resp.Private, out.Private, &resp.Diagnostics)
+	setPrivate(ctx, resp.Private, final.Private, &resp.Diagnostics)
+	setMeta(ctx, resp.Private, written(), &resp.Diagnostics)
 }
 
 func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -251,7 +324,21 @@ func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 	priv, _ := req.Private.GetKey(ctx, privateKey)
-	_, err = r.inst.client.Resource(ctx, r.opName(protocol.OpDelete), r.rt.typeID, protocol.OpDelete, &protocol.ResourceRequest{Prior: prior, Private: priv}, false)
+	pr := protocol.ResourceRequest{Prior: prior, Private: priv}
+	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpDelete), r.rt.typeID, protocol.OpDelete, &pr, false)
+	if client.IsCode(err, protocol.CodeNotFound) {
+		return
+	}
+	if err != nil {
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link)
+		return
+	}
+	_, pending, err := r.await(ctx, protocol.OpDelete, pr, out)
+	if pending != nil {
+		summary, detail := r.stillRunning(protocol.OpDelete, pending, false)
+		resp.Diagnostics.AddError(summary, detail)
+		return
+	}
 	if err != nil && !client.IsCode(err, protocol.CodeNotFound) {
 		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link)
 	}

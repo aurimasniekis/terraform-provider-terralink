@@ -11,8 +11,8 @@ _Last updated: 2026-12-10_
 | M0: foundations and spikes | ✅ Done. Spikes ran against Terraform 1.17. The contract design was revised: private state → `terralink_contract` attribute (ADR 0004). |
 | M1: vertical slice | ✅ Done locally. CI workflows are written but have **not run on GitHub** yet (nothing is pushed). |
 | M2: schema completeness | ✅ Done. Every attribute kind and nesting mode, defaults, validators, sensitive and deprecated attributes are verified through Terraform with Platform Link. JSON Schema, canonicalization spec and cross-implementation vectors are published. |
-| M3: protocol robustness | 🟡 Partly done. The retry policy and its tests are done. Async operations, natural-key recovery, read-after-write, optimistic concurrency, the failure-injection gateway, the conformance runner and OpenAPI are not started. |
-| M4: SDK reach | 🟡 Partly done. `http.Handler` and `Dispatch` are implemented. fasthttp and fiber adapter modules, tested framework examples, and the Platform Link are not started. |
+| M3: protocol robustness | ✅ Done. Covers retries, idempotent creates, asynchronous operations with timeout and resume, natural-key recovery, read-after-write, cancellation, a fault-injection middleware, the black-box conformance suite and CLI, and an OpenAPI 3.1 description. Each item is verified with Terraform or the reference gateways. |
+| M4: SDK reach | 🟡 Partly done. `http.Handler` and `Dispatch` are implemented. Platform Link exists. fasthttp and fiber adapter modules and tested framework examples are not started. |
 | M5: evolution | 🟡 Partly done. Declarative `UpgradeState` migrations and `MoveState` across prefixes are verified. `terralink diff`, write-only attributes, resource identity and upgrade guides are not started. |
 | M6: security and operations | 🟡 Partly done. See [SECURITY.md](SECURITY.md) for the implemented model. A threat-model document, benchmarks and an SSRF test suite are not done. |
 | M7: docs and release | 🟡 Partly done. The docs site builds. GoReleaser, signing, registry manifest, versioned docs and generated per-Link reference pages are not started. |
@@ -49,6 +49,16 @@ _Last updated: 2026-12-10_
 | Optimistic concurrency through private state | `examples/platform-link/platformlink` `TestOptimisticConcurrency` |
 | JSON Schema matches the Go model and accepts every SDK-produced document | `sdk/schema` `TestJSONSchemaMatchesGoTypes`, `examples` `TestExampleDocumentsMatchJSONSchema` |
 | Canonical JSON matches hand-written RFC 8785 vectors; lone surrogates rejected | `sdk/schema` `TestCanonicalVectors` |
+| Async create, update and delete are polled to completion through Terraform | `TestAccAsyncOperations` |
+| An async create that outlives `operation_timeout` is saved (tainted) from its partial state, and the next refresh resumes it | `TestAccAsyncTimeoutResumesOnRefresh` |
+| A lost create response with a natural key: adopted through `lookup`, exactly one object created | `TestAccNaturalKeyRecovery` (fault injection) |
+| A lost create response without idempotency or a natural key: sent exactly once, and the user is told to import | `TestAccAmbiguousCreateIsNotRetried` (fault injection) |
+| An idempotent create is retried after a lost response, and the service deduplicates it; `Retry-After` on reads is honoured | `TestAccIdempotentCreateRetry`, `internal/client` `TestRetryAfterIsHonouredAndCapped` |
+| An eventually consistent read within `read_after_write` is retried rather than dropping the resource | `TestAccReadAfterWrite`. A mutation check confirmed it fails without the setting. |
+| Cancellation stops in-flight requests and backoff immediately, and is not retried | `internal/client` `TestCancellation*` |
+| Mistyped request values are rejected as `invalid_argument` at the gateway | `sdk/link` `TestMistypedInputIsInvalidArgument` (found by the conformance suite) |
+| Foo, Platform and the test Ops gateways pass the conformance suite, and three deliberately broken gateways fail it | `internal/conformance` tests, `cmd/terralink` `TestConformanceCommand` |
+| The OpenAPI document matches the wire types and the gateway's routes, in both directions | `sdk/protocol` `TestOpenAPIMatchesTypes`, `sdk/gateway` `TestOpenAPIRoutesAreServed` |
 | Example walkthrough (apply, import, wrong token, destroy) | Manual run recorded in `examples/foo-link/README.md` |
 
 ### Compatibility actually run

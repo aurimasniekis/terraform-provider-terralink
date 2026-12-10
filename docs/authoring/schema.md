@@ -43,12 +43,15 @@ These rules apply to everyone, so every implementation computes the same digest:
 | `lifecycle.update` | `true` if attributes can change in place. If `false`, any configurable change replaces the resource. |
 | `lifecycle.import` | `true` to support `terraform import`. The handler must implement `Import`. |
 | `lifecycle.idempotent_create` | The gateway honours `Idempotency-Key`, so creates may be retried safely. |
+| `lifecycle.async` | Create, update and delete may finish asynchronously. See [asynchronous operations](../reference/protocol.md#asynchronous-operations). The Go handler must implement `link.Poller`. |
+| `lifecycle.natural_key` | Required attributes that together uniquely identify an instance. They enable [recovery of creates whose response was lost](../reference/protocol.md#natural-key-recovery). The gateway must enforce uniqueness, and the Go handler must implement `link.Finder`. |
+| `lifecycle.read_after_write` | A Go duration, at most `10m`. Reads returning `not_found` this soon after a write are retried. See [eventual consistency](../reference/protocol.md#eventual-consistency). |
 | `attributes` | Map of attribute name to [attribute](#attributes). Names match `^[a-z][a-z0-9_]*$`. `terralink_*` and Terraform meta-argument names are reserved. |
 | `deprecation` | `{ "message", "since", "removal_after", "replacement" }`. Terraform shows a warning to users of the type. |
 | `migrations` | Declarative state upgrades. See below. |
 | `removed` | `{ "message", "since" }`: a tombstone. Existing state can still be read and destroyed, but create, update and import fail with the message. |
 
-`lifecycle.natural_key`, `lifecycle.read_after_write`, `lifecycle.async` and attribute `write_only` are reserved for upcoming releases. They are currently **rejected** so that no Link depends on behaviour the provider does not yet implement.
+The attribute flag `write_only` is reserved for an upcoming release. It is currently **rejected**, so that no Link depends on behaviour the provider does not yet implement.
 
 ### Migrations
 

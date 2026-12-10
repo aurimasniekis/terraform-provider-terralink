@@ -1,5 +1,7 @@
 # Build output
 /bin/
+/terralink
+/terraform-provider-terralink
 /dist/
 *.test
 *.out

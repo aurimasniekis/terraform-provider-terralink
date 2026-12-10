@@ -186,7 +186,15 @@ func (l *Link) Freeze() (*Frozen, error) {
 		if def.Lifecycle.Import && !isImporter {
 			return nil, fmt.Errorf("terralink: resource %q declares lifecycle.import but its handler does not implement link.Importer", id)
 		}
-		f.resources[id] = &resourceType{def: def, handler: h, importer: imp}
+		poller, isPoller := h.(Poller)
+		if def.Lifecycle.Async && !isPoller {
+			return nil, fmt.Errorf("terralink: resource %q declares lifecycle.async but its handler does not implement link.Poller", id)
+		}
+		finder, isFinder := h.(Finder)
+		if len(def.Lifecycle.NaturalKey) > 0 && !isFinder {
+			return nil, fmt.Errorf("terralink: resource %q declares lifecycle.natural_key but its handler does not implement link.Finder", id)
+		}
+		f.resources[id] = &resourceType{def: def, handler: h, importer: imp, poller: poller, finder: finder}
 	}
 	for id, def := range parsed.Document.DataSources {
 		h, ok := l.dataSources[id]
@@ -209,6 +217,8 @@ type resourceType struct {
 	def      *schema.Resource
 	handler  ResourceHandler
 	importer Importer
+	poller   Poller
+	finder   Finder
 }
 
 type dataSourceType struct {

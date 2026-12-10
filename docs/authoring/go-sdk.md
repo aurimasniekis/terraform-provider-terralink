@@ -62,6 +62,53 @@ type Importer interface {
 
   Plain errors become `internal` errors, and their text is **not** sent to users. Log them yourself.
 - `ctx` carries the HTTP request's context: your authentication middleware's identity, deadlines, and cancellation. `gateway.RequestFromContext(ctx)` returns the original `*http.Request`.
+- Request values are type-checked against the contract before your handler runs. Mistyped values are rejected with `invalid_argument`.
+
+### Asynchronous operations
+
+For a type with `lifecycle.async`, `Create`, `Update` and `Delete` may start work and return `link.Pending` as their error. The handler must also implement `link.Poller`:
+
+```go
+func (h *Jobs) Create(ctx context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
+    job := h.backend.Start(ctx, req.Planned)
+    return nil, link.Pending(job.OperationID).
+        WithState(map[string]any{"id": job.ID}). // partial state: lets Terraform track the object if waiting times out
+        WithPollAfter(5 * time.Second).
+        WithMessage("provisioning %s", job.ID)
+}
+
+func (h *Jobs) Poll(ctx context.Context, req *link.PollRequest) (*link.PollResponse, error) {
+    st, done, err := h.backend.Status(ctx, req.OperationID)
+    switch {
+    case err != nil:
+        return nil, err // the operation failed
+    case !done:
+        return nil, link.Pending(req.OperationID)
+    case req.Operation == "delete":
+        return nil, nil
+    }
+    return &link.PollResponse{State: st}, nil
+}
+```
+
+`req.Operation` says which operation is being polled. `Config`, `Planned`, `Prior` and `Private` are those of the original request. A finished create or update must keep every known planned value, as a synchronous one does.
+
+### Natural keys
+
+For a type with `lifecycle.natural_key`, implement `link.Finder`. The provider calls it after a create whose response was lost:
+
+```go
+func (h *Buckets) Find(ctx context.Context, req *link.FindRequest) (*link.FindResponse, error) {
+    name, _ := req.Planned.String("name")
+    b, err := h.backend.ByName(ctx, name)
+    if errors.Is(err, ErrNoBucket) {
+        return nil, link.NotFound("bucket %s", name)
+    }
+    return &link.FindResponse{State: b}, err
+}
+```
+
+`Create` must answer `link.Conflict` when an instance with the same key already exists.
 
 ## 3. Freeze and serve
 
@@ -73,7 +120,7 @@ g := gateway.MustNew([]*link.Frozen{frozen})
 http.ListenAndServe(":8080", yourAuthMiddleware(g))
 ```
 
-`Freeze` validates the whole definition and requires a handler for every type, plus an `Importer` when `import` is enabled. After `Freeze`, registering anything returns `link.ErrFrozen`, and everything the frozen Link returns is a copy.
+`Freeze` validates the whole definition and requires a handler for every type, plus an `Importer` when `import` is enabled, a `Poller` for `async` types and a `Finder` for types with a `natural_key`. After `Freeze`, registering anything returns `link.ErrFrozen`, and everything the frozen Link returns is a copy.
 
 ### Mounting in web frameworks
 
@@ -113,6 +160,10 @@ h.Delete("widget", state)
 ```
 
 `linktest.Server(t, frozen)` starts an `httptest` server for HTTP-level tests.
+
+`linktest.NewFaults(handler, faults...)` wraps any `http.Handler` and injects failures: lost responses (`DropResponse`), unsent requests (`DropRequest`), `Unavailable` and `RateLimited` answers with `Retry-After`, and delays. Use it to check that your idempotency keys and natural keys really prevent duplicates.
+
+Before releasing, run the [conformance suite](./conformance.md) against a deployed gateway.
 
 ## Changing a Link
 

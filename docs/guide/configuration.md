@@ -83,6 +83,7 @@ provider "tl" {
 | `endpoint` | **Required.** Base URL of the Link gateway. `https://` is required except on loopback. No userinfo, query or fragment. |
 | `headers` | Sensitive map of headers sent with every runtime request. What they mean (bearer token, API key, …) is up to the service. Reserved protocol headers cannot be overridden. |
 | `timeout` | Per-request timeout. Default `30s`. |
+| `operation_timeout` | How long to wait for [asynchronous operations](../reference/protocol.md#asynchronous-operations). Default `20m`. Unfinished operations are resumed on the next refresh. |
 | `max_retries` | Retries for transient failures, 0–10. Default `3`. See [Protocol: retries](../reference/protocol.md#retries). |
 | `ca_pem` | Additional CA certificates (PEM) to trust for the endpoint. |
 | `tls_server_name` | Server name for TLS verification. |

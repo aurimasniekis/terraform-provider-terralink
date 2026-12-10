@@ -98,6 +98,7 @@ func TestJSONSchemaRejectsStructuralErrors(t *testing.T) {
 func TestPublishedCopies(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"../docs/public/schemas/canonical-vectors.json", "../sdk/schema/testdata/canonical-vectors.json"},
+		{"../docs/public/schemas/terralink.openapi.v1.json", "../sdk/protocol/openapi.v1.json"},
 	} {
 		a, err1 := os.ReadFile(pair[0])
 		b, err2 := os.ReadFile(pair[1])

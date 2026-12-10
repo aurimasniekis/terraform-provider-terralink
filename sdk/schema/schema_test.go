@@ -150,10 +150,10 @@ func TestValidateReportsAllProblems(t *testing.T) {
 			d.Resources["widget"].Attributes["x"] = &Attribute{Type: TypeBool, Optional: true, Computed: true, Default: "a"}
 		}, []string{"expected a bool"}},
 		{"identity missing", func(d *Document) { d.Resources["widget"].Identity.Attributes = []string{"nope"} }, []string{"identity.attributes[0]"}},
-		{"unimplemented lifecycle features", func(d *Document) {
+		{"bad lifecycle references", func(d *Document) {
 			lc := &d.Resources["widget"].Lifecycle
-			lc.Async, lc.ReadAfterWrite, lc.NaturalKey = true, "30s", []string{"name"}
-		}, []string{"lifecycle.async", "lifecycle.read_after_write", "lifecycle.natural_key"}},
+			lc.ReadAfterWrite, lc.NaturalKey = "1h", []string{"nope"}
+		}, []string{"lifecycle.read_after_write", "lifecycle.natural_key[0]"}},
 		{"write-only not yet supported", func(d *Document) {
 			d.Resources["widget"].Attributes["secret"] = &Attribute{Type: TypeString, Optional: true, Sensitive: true, WriteOnly: true}
 		}, []string{"attributes.secret.write_only"}},

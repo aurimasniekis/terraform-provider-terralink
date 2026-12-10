@@ -262,7 +262,7 @@ func (g *Gateway) Dispatch(ctx context.Context, req Request) (resp Response) {
 		}
 		b, _ := json.Marshal(protocol.HandshakeResponse{Protocol: protocol.Version, Contract: f.Contract()})
 		return jsonResponse(http.StatusOK, b)
-	case len(parts) == 4 && parts[1] == "resources":
+	case len(parts) == 4 && parts[1] == "resources" && resourceOps[parts[3]]:
 		ev.Type, ev.Op = parts[2], parts[3]
 		if req.Method != http.MethodPost {
 			return methodNotAllowed(http.MethodPost)
@@ -286,6 +286,9 @@ func (g *Gateway) Dispatch(ctx context.Context, req Request) (resp Response) {
 			return g.failure(ctx, &ev, reqID, err)
 		}
 		b, _ := json.Marshal(out)
+		if out.Operation != nil {
+			return jsonResponse(http.StatusAccepted, b)
+		}
 		return jsonResponse(http.StatusOK, b)
 	case len(parts) == 4 && parts[1] == "data-sources" && parts[3] == "read":
 		ev.Type, ev.Op = parts[2], "read"
@@ -396,6 +399,12 @@ func errorResponse(status int, code, summary, detail string, retryAfter int) Res
 
 func badRequest(err error) Response {
 	return errorResponse(http.StatusBadRequest, protocol.CodeInvalidArgument, "Malformed protocol request", err.Error(), 0)
+}
+
+// resourceOps are the resource operations of protocol v1.
+var resourceOps = map[string]bool{
+	protocol.OpCreate: true, protocol.OpRead: true, protocol.OpUpdate: true, protocol.OpDelete: true,
+	protocol.OpImport: true, protocol.OpPoll: true, protocol.OpLookup: true,
 }
 
 func notFound(detail string) Response {
