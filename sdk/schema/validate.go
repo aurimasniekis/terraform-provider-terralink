@@ -198,6 +198,17 @@ func (v *validator) resource(path, id string, r *Resource) {
 			v.add(path+".lifecycle.read_after_write", "must be a duration between 0s and %s, got %q", MaxReadAfterWrite, r.Lifecycle.ReadAfterWrite)
 		}
 	}
+	// Reserved lifecycle features are rejected until the provider implements
+	// them, so no Link can rely on behaviour that would silently not happen.
+	if len(r.Lifecycle.NaturalKey) > 0 {
+		v.add(path+".lifecycle.natural_key", "natural-key recovery is not supported yet")
+	}
+	if r.Lifecycle.ReadAfterWrite != "" {
+		v.add(path+".lifecycle.read_after_write", "read-after-write retries are not supported yet")
+	}
+	if r.Lifecycle.Async {
+		v.add(path+".lifecycle.async", "asynchronous operations are not supported yet")
+	}
 
 	seen := map[int64]bool{}
 	for i, m := range r.Migrations {
