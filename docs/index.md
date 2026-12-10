@@ -23,5 +23,5 @@ features:
 ---
 
 ::: warning Pre-release
-Terralink is under active development. Its provider address is `aurimasniekis/terralink`, but no release has been published to the registry yet.
+Terralink is not production-ready yet. Its provider address is `aurimasniekis/terralink`, but no release has been published to the registry. The [readiness report](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/READINESS.md) lists the GA criteria and which are still open.
 :::

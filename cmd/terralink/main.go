@@ -71,7 +71,7 @@ func validate(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: terralink validate <definition.json>...\n\nParses and validates Link definitions exactly as the provider does and prints their contract digests.")
+		fmt.Fprintln(stderr, "Usage: terralink validate <definition.json>...\n\nParses and validates Link definitions exactly as the provider does, checks their example HCL against the schema, and prints their contract digests.")
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -87,6 +87,13 @@ func validate(args []string, stdout, stderr io.Writer) int {
 			var p *schema.Parsed
 			if p, err = schema.Parse(data); err == nil {
 				d := p.Document
+				if problems := checkExamples(d); len(problems) > 0 {
+					for _, pr := range problems {
+						fmt.Fprintf(stderr, "%s: %s\n", path, pr)
+					}
+					code = 1
+					continue
+				}
 				fmt.Fprintf(stdout, "%s: ok: %s %s (%d resources, %d data sources) %s\n", path, d.Link.ID, d.Link.Version, len(d.Resources), len(d.DataSources), p.Digest)
 				continue
 			}

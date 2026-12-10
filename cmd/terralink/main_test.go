@@ -12,6 +12,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/examples/foo-link/foolink"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/gateway"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
 func TestValidate(t *testing.T) {
@@ -101,5 +102,32 @@ func TestDocsCommand(t *testing.T) {
 	}
 	if code := run(context.Background(), []string{"docs", "--out", dir, "--check", src}, &out, &errOut); code != 1 {
 		t.Fatal("--check with another prefix should report stale pages")
+	}
+}
+
+func TestValidateChecksExamples(t *testing.T) {
+	raw, err := os.ReadFile("../../examples/foo-link/schemas/foo.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := schema.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := p.Document
+	d.Resources["widget"].Docs.Examples = []schema.Example{
+		{HCL: "resource \"terralink_foo_widget\" \"a\" {\n  name = \"a\"\n  colour = \"red\"\n  id = \"x\"\n  count = 2\n}\nresource \"terralink_foo_gadget\" \"b\" {}\nresource \"aws_s3_bucket\" \"ignored\" { anything = 1 }"},
+		{HCL: "resource \"terralink_foo_widget\" {"},
+	}
+	problems := strings.Join(checkExamples(d), "\n")
+	for _, want := range []string{`unknown argument "colour"`, `"id" is read-only`, `missing required argument "region"`, `"terralink_foo_gadget": the Link defines no such type`, "examples[1]: invalid HCL"} {
+		if !strings.Contains(problems, want) {
+			t.Errorf("missing problem %q in:\n%s", want, problems)
+		}
+	}
+	for _, bad := range []string{"count", "aws_s3_bucket"} {
+		if strings.Contains(problems, bad) {
+			t.Errorf("unexpected problem about %s:\n%s", bad, problems)
+		}
 	}
 }

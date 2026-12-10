@@ -135,4 +135,4 @@ Every level carries documentation that reaches users through Terraform tooling. 
 }
 ```
 
-Write examples with the default `terralink_` prefix. Documentation is part of the digest, so a documentation change is a new contract.
+Write examples with the default `terralink_` prefix. `terralink validate` parses each example and checks the blocks for your own types: unknown, read-only or missing required arguments are errors. `terralink docs` rewrites examples to a project's prefix. Documentation is part of the digest, so a documentation change is a new contract.

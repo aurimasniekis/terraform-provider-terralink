@@ -70,12 +70,21 @@ jobs:
           go test -race -count=1 ./...
 
   acceptance:
-    name: acceptance (terraform ${{ matrix.terraform }})
-    runs-on: ubuntu-latest
+    name: acceptance (terraform ${{ matrix.terraform }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Windows has never run these tests; until it has passed once it does not
+    # block merges (see PROGRESS.md).
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        terraform: ["1.6.*", "1.10.*", "1.17.*"]
+        # Oldest supported, and the first version of each gated feature:
+        # 1.8 moved/MoveState, 1.11 write-only, 1.12 resource identity.
+        terraform: ["1.6.*", "1.8.*", "1.10.*", "1.11.*", "1.12.*", "1.17.*"]
+        os: [ubuntu-latest]
+        include:
+          - { terraform: "1.17.*", os: macos-latest }
+          - { terraform: "1.17.*", os: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -92,6 +101,41 @@ jobs:
           TF_ACC_TERRAFORM_PATH="$(command -v terraform)"
           export TF_ACC_TERRAFORM_PATH
           go test -count=1 -race ./internal/provider/ ./internal/e2e/
+
+  go-minimum:
+    name: go 1.26 (minimum supported)
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: go1.26.9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.9"
+      - name: provider, SDK and adapters
+        run: |
+          go version
+          go test -count=1 ./...
+          (cd sdk && go test -count=1 ./...)
+          for m in fasthttp fiber examples; do (cd "sdk/adapters/$m" && GOWORK=off go test -count=1 ./...); done
+
+  soak:
+    name: soak (10 minutes)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: soak test with injected faults
+        env:
+          TF_ACC: "1"
+          TERRALINK_SOAK: 10m
+        run: go test -count=1 -v -timeout 30m -run '^TestSoak$' ./internal/e2e/
 
   fuzz:
     runs-on: ubuntu-latest
@@ -137,3 +181,5 @@ jobs:
       - run: go run ./examples/foo-link/cmd/foo-export -out examples/foo-link/schemas/foo.schema.json
       - run: go run ./examples/platform-link/cmd/platform-export -out examples/platform-link/schemas/platform.schema.json
       - run: git diff --exit-code examples/foo-link/schemas/ examples/platform-link/schemas/
+      - name: definitions and their examples are valid
+        run: go run ./cmd/terralink validate examples/foo-link/schemas/foo.schema.json examples/platform-link/schemas/platform.schema.json
