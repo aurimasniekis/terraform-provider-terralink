@@ -5,10 +5,15 @@ name: release
 # Owner prerequisites (docs/contributing/releasing.md): the GPG_PRIVATE_KEY and
 # PASSPHRASE repository secrets, and the public key registered in the
 # Terraform Registry namespace aurimasniekis.
+#
+# A manual dispatch is a signing dry run: it imports the key, builds a snapshot,
+# signs the checksums and verifies the signature. It passes no GitHub token to
+# GoReleaser, runs with --snapshot (which skips publishing) and never creates or uploads a release.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -39,6 +44,7 @@ jobs:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
       - name: GoReleaser
+        if: github.event_name == 'push'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.18.3
@@ -46,5 +52,21 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+      - name: Signing dry run (snapshot, no publish)
+        if: github.event_name == 'workflow_dispatch'
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.18.3
+          args: release --snapshot --clean
+        env:
+          GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+      - name: Verify checksums signature
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          sums=(dist/*_SHA256SUMS)
+          test "${#sums[@]}" -eq 1
+          gpg --batch --verify "${sums[0]}.sig" "${sums[0]}"
       - name: Smoke test the linux/amd64 archive
+        if: github.event_name == 'push'
         run: scripts/release-smoke.sh dist
