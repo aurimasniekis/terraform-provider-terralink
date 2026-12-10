@@ -1,0 +1,141 @@
+# Protocol v1
+
+The Terralink protocol is plain HTTP+JSON. Any service, in any language, can implement it. The Go SDK (`sdk/gateway`) is one implementation.
+
+All paths are relative to the `endpoint` configured in the provider block. A gateway may be mounted under a path prefix; for example, `endpoint = "https://api.example.com/terraform"` gives `https://api.example.com/terraform/terralink/v1/...`.
+
+## Conventions
+
+- Request and response bodies are UTF-8 JSON with `Content-Type: application/json`.
+- Values follow the Link's schema:
+  - Objects use attribute names as keys.
+  - `null` means null.
+  - Numbers are JSON number literals and must be decoded without loss (`int64` attributes are integers).
+  - Sets are JSON arrays in any order.
+- **Unknown values** (Terraform's "known after apply") are sent as `null`. Their location is listed in `unknown_paths` as RFC 6901 JSON Pointers, for example `/id` or `/tags/team`.
+- Gateways must reject unknown request fields. Unknown response attributes are rejected by the provider.
+- Authentication is outside the protocol. The provider sends the `headers` configured in the provider block on every request. Gateways decide what they mean.
+
+### Headers
+
+| Header | Direction | Meaning |
+|---|---|---|
+| `X-Request-Id` | both | Correlation ID. The provider sends one per request, and gateways should echo it and log it. |
+| `Idempotency-Key` | request | Present on `create` when the type declares `lifecycle.idempotent_create`. Retries reuse the same key. |
+| `Terralink-Contract` | both | Digest of the contract in use. The provider sends it on every request, and gateways set it on schema responses. |
+| `Retry-After` | response | Seconds before retrying `rate_limited` or `unavailable` responses. |
+
+## Endpoints
+
+| Method and path | Purpose |
+|---|---|
+| `GET /.well-known/terralink` | Discovery: supported protocol versions, served Links and contracts |
+| `GET /terralink/v1/links/{link}/schema` | The current schema document (optional; for gateway-hosted definitions) |
+| `GET /terralink/v1/links/{link}/schemas/{digest}` | A specific contract's document (optional) |
+| `POST /terralink/v1/links/{link}/handshake` | Compatibility check, called once per provider configuration |
+| `POST /terralink/v1/links/{link}/resources/{type}/{op}` | `op` is `create`, `read`, `update`, `delete` or `import` |
+| `POST /terralink/v1/links/{link}/data-sources/{type}/read` | Data source read |
+
+### Discovery
+
+```json
+{
+  "protocols": ["1"],
+  "links": {
+    "foo": {
+      "name": "Foo Link",
+      "contracts": [{ "version": "1.0.0", "digest": "sha256:3235…" }]
+    }
+  }
+}
+```
+
+### Handshake
+
+The request is `{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:…"}}`.
+
+- A gateway that serves the digest responds `200` with the same `protocol` and `contract` fields, plus optional `capabilities`.
+- Otherwise it responds `409` with the `incompatible_contract` code, and its detail should list the contracts it does serve.
+
+The provider never adopts a different contract at runtime.
+
+### Resource operations
+
+Request envelope:
+
+```json
+{
+  "protocol": "1",
+  "contract": { "link": "foo", "version": "1.0.0", "digest": "sha256:…" },
+  "request_id": "4da2499734a9f5e2d64399481e649f71",
+  "idempotency_key": "…",
+  "deadline": "2026-12-10T12:00:00Z",
+  "config": { },
+  "prior": { },
+  "planned": { },
+  "unknown_paths": ["/id", "/created_at"],
+  "private": { },
+  "import_id": "wdg-0123456789ab"
+}
+```
+
+| Op | Fields sent | Gateway returns |
+|---|---|---|
+| `create` | `config`, `planned`, `unknown_paths`, `idempotency_key` (optional) | full `state` |
+| `read` | `prior`, `private` | full `state`, or `not_found` if the object is gone |
+| `update` | `config`, `planned`, `unknown_paths`, `prior`, `private` | full `state` |
+| `delete` | `prior`, `private` | empty body. `not_found` is treated as success. |
+| `import` | `import_id` | full `state` |
+
+Response envelope: `{"state": {...}, "private": {...}, "diagnostics": [...]}`.
+
+Rules for the returned state:
+
+- `state` contains every attribute of the type. Missing attributes are treated as null.
+- Every **known** value in `planned` must be returned unchanged. Only values listed in `unknown_paths` may be filled in. A changed value is a gateway bug and is reported to the user as such.
+- `private` is opaque JSON that the provider stores and sends back with later operations on the same object. Use it for ETags and similar data.
+
+### Data source read
+
+Request: `{"protocol", "contract", "request_id", "deadline", "config", "unknown_paths"}`. Response: `{"state": {...}}`. Configured values must be returned unchanged.
+
+## Errors
+
+Error responses use a non-2xx status and this body:
+
+```json
+{
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "invalid_argument",
+      "summary": "Widget name already in use",
+      "detail": "A widget named \"a\" already exists in eu-west (id wdg-…). Import it instead.",
+      "path": "/name"
+    }
+  ],
+  "retry_after": 5
+}
+```
+
+`path` is a JSON Pointer. The provider attaches the diagnostic to that attribute in Terraform's output.
+
+| Code | HTTP status | Provider behaviour |
+|---|---|---|
+| `not_found` | 404 | `read` removes the resource from state. `delete` succeeds. Otherwise it is an error. |
+| `conflict` | 409 | error |
+| `incompatible_contract` | 409 | error explaining how to adopt or restore the contract |
+| `invalid_argument` | 400 | error, attached to `path` |
+| `unauthenticated` | 401 | error |
+| `permission_denied` | 403 | error |
+| `rate_limited` | 429 | retried (see below) |
+| `unavailable` | 503 | retried |
+| `unsupported` | 501 | error |
+| `internal` | 500 | error, never retried |
+
+## Retries
+
+- `read`, `update`, `delete`, `handshake` and data source reads are retried on transport failures (including lost responses), and on `rate_limited` and `unavailable`.
+- `create` is retried only when the request provably was not processed (a connection failure before sending, or `rate_limited`/`unavailable`), **unless** the type declares `lifecycle.idempotent_create`. In that case every transient failure is retried with the same `Idempotency-Key`.
+
+Backoff starts at 500 ms, doubles with jitter up to 10 s, and honours `Retry-After` up to 60 s. The provider never follows redirects for these calls.

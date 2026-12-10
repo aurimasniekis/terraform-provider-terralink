@@ -1,0 +1,61 @@
+# Progress ledger
+
+This ledger is honest about state. **Verified** means a named test or recorded run demonstrates the behaviour. Nothing here is production-ready until the M8 readiness criteria are met.
+
+_Last updated: 2026-12-10_
+
+## Milestones
+
+| Milestone | Status |
+|---|---|
+| M0: foundations and spikes | ✅ Done. Spikes ran against Terraform 1.17. The contract design was revised: private state → `terralink_contract` attribute (ADR 0004). |
+| M1: vertical slice | ✅ Done locally. CI workflows are written but have **not run on GitHub** yet (nothing is pushed). |
+| M2: schema completeness | 🟡 Partly done. The schema model, validators, nested and collection types, defaults, deprecation, canonical digest and fuzzing exist. Acceptance coverage of nested and collection types, JSON Schema, and the canonicalization spec are not done. |
+| M3: protocol robustness | 🟡 Partly done. The retry policy and its tests are done. Async operations, natural-key recovery, read-after-write, optimistic concurrency, the failure-injection gateway, the conformance runner and OpenAPI are not started. |
+| M4: SDK reach | 🟡 Partly done. `http.Handler` and `Dispatch` are implemented. fasthttp and fiber adapter modules, tested framework examples, and the Platform Link are not started. |
+| M5: evolution | 🟡 Partly done. `UpgradeState` migrations and `MoveState` are implemented but have **no acceptance tests yet**. `terralink diff`, write-only attributes and resource identity are not started. |
+| M6: security and operations | 🟡 Partly done. See [SECURITY.md](SECURITY.md) for the implemented model. A threat-model document, benchmarks and an SSRF test suite are not done. |
+| M7: docs and release | 🟡 Partly done. The docs site builds. GoReleaser, signing, registry manifest, versioned docs and generated per-Link reference pages are not started. |
+| M8: RC and GA | ⬜ Not started |
+
+## Verified behaviours
+
+| Behaviour | Evidence |
+|---|---|
+| CRUD, import, in-place update, replace-on-change, drift, remote deletion, plan-time validation | `internal/provider` `TestAccFooWidgetLifecycle` (real Terraform) |
+| Data source | `TestAccFooWidgetLifecycle`, `TestAliasesTalkToTheirOwnServers` |
+| Two aliases of one Link reach different servers; custom `tl` prefix | `internal/e2e` `TestAliasesTalkToTheirOwnServers` (real binary, concurrent processes) |
+| Docs metadata appears in `providers schema -json` and hover descriptions | `TestAliasesTalkToTheirOwnServers`, `TestProviderSchemaIsStable` |
+| Saved plan rejected after a contract change; nothing created | `internal/e2e` `TestSavedPlanRejectsContractChange` |
+| Incompatible gateway produces an actionable error | `TestAccIncompatibleGateway` |
+| Init failure exposes zero types | `TestAccInitFailureExposesNoTypes` |
+| A resource used with another Link's provider configuration is rejected | `TestAccAliasForOtherLinkIsRejected` |
+| Repeated `GetProviderSchema` calls return identical results | `TestProviderSchemaIsStable` |
+| Cache hit makes zero network calls, even during a source outage | `internal/snapshot` `TestCacheHitMakesNoNetworkCalls` |
+| Remote, local-file and cache edits after init do not change the snapshot | `TestRemoteChangeRequiresExplicitRefresh`, `TestLocalEditsAfterInitDoNotAffectSnapshot`, `TestCacheFileEditsAfterInitDoNotAffectSnapshot` |
+| Remote change reaches new processes only through explicit refresh | `TestRemoteChangeRequiresExplicitRefresh` |
+| Concurrent loads agree on one contract; cache not corrupted | `TestConcurrentLoadsAgree` |
+| Offline and readonly modes fail clearly on a miss and work from the cache | `TestOfflineAndReadonlyModes`, e2e `TestOfflineWithCommittedCache` |
+| Pin mismatch, link-id mismatch, partial failure, corrupt or tampered cache | `TestPinnedDigest`, `TestLinkIDMustMatchDocument`, `TestPartialFailurePublishesNothing`, `TestCorruptCache` |
+| Schema-fetch credentials not forwarded cross-origin or cached | `TestSchemaFetchHeadersStayOnOrigin` |
+| No runtime redirects or credential leaks; ambiguous creates not retried | `internal/client` tests |
+| SDK: `ErrFrozen` after freeze, immutable views, deterministic export, contract checks, panics not leaked | `sdk/link`, `sdk/gateway` tests |
+| Canonical digest independent of formatting; strict parsing | `sdk/schema` tests and fuzz targets (`FuzzParse` ran for 15 s locally with no failures) |
+| Example walkthrough (apply, import, wrong token, destroy) | Manual run recorded in `examples/foo-link/README.md` |
+
+### Compatibility actually run
+
+| Environment | Result |
+|---|---|
+| macOS, Go 1.27.2, Terraform **1.17.0** | All unit, acceptance and e2e tests pass (`-race`) |
+| macOS, Terraform **1.10.5** and **1.6.6** | Acceptance and e2e tests pass |
+| Linux and Windows | Test binaries **compile** (`GOOS=… go test -c`). They have **not been run**. |
+| OpenTofu | Not tested |
+
+## Known gaps and risks
+
+- CI has never run on GitHub. Windows behaviour (file locking, atomic rename) is untested at runtime.
+- A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
+- Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
+- `MoveState` and `UpgradeState` lack acceptance tests (planned for M5).
+- The registry namespace and signing keys need owner decisions before the first release.

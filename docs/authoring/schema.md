@@ -1,0 +1,102 @@
+# Schema reference (`terralink.schema/v1`)
+
+A Link's schema is a JSON document. The Go SDK generates it from `link.New` and `Resource` registrations, but any tool can produce it. Its identity is the **contract digest**: `sha256:` followed by the SHA-256 of its [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical form. Formatting and key order do not affect the digest.
+
+```json
+{
+  "format": "terralink.schema/v1",
+  "link": { "id": "foo", "name": "Foo Link", "version": "1.0.0", "summary": "…" },
+  "protocol": { "versions": ["1"] },
+  "resources": { "widget": { "…": "…" } },
+  "data_sources": { "widget": { "…": "…" } }
+}
+```
+
+A complete example is [`examples/foo-link/schemas/foo.schema.json`](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/examples/foo-link/schemas/foo.schema.json).
+
+## Parsing rules
+
+These rules apply to everyone, so every implementation computes the same digest:
+
+- Valid UTF-8 JSON, at most 4 MiB and 64 levels deep. No duplicate keys, no trailing data, no unknown fields.
+- Integers must be within ±(2^53−1). Decimal values, including `number` defaults, are **strings** (`"default": "0.25"`).
+- At most 512 types per Link, 1024 attributes per type, and attribute nesting depth 16.
+
+## `link`
+
+| Field | Description |
+|---|---|
+| `id` | **Required.** `^[a-z][a-z0-9]{0,31}$`. Must equal the label in the user's `terralink.hcl`. |
+| `name` | **Required.** Display name, for example "Foo Link". |
+| `version` | **Required.** Semantic version of this contract. |
+| `summary`, `description_md`, `homepage` | Documentation. |
+| `support` | `{ "url", "contact" }` |
+| `auth_notes_md` | How users get credentials for the provider block `headers`. |
+
+## Resources
+
+| Field | Description |
+|---|---|
+| `docs` | See [Documentation](#documentation). |
+| `schema_version` | Integer state version. Increase it together with `migrations`. |
+| `identity` | `{ "attributes": ["id"], "import_id_description": "…" }`. Attributes must be string or int64, and required or computed. |
+| `lifecycle.update` | `true` if attributes can change in place. If `false`, any configurable change replaces the resource. |
+| `lifecycle.import` | `true` to support `terraform import`. The handler must implement `Import`. |
+| `lifecycle.idempotent_create` | The gateway honours `Idempotency-Key`, so creates may be retried safely. |
+| `attributes` | Map of attribute name to [attribute](#attributes). Names match `^[a-z][a-z0-9_]*$`. `terralink_*` and Terraform meta-argument names are reserved. |
+| `deprecation` | `{ "message", "since", "removal_after", "replacement" }`. Terraform shows a warning to users of the type. |
+| `migrations` | Declarative state upgrades. See below. |
+| `removed` | `{ "message", "since" }`: a tombstone. Existing state can still be read and destroyed, but create, update and import fail with the message. |
+
+`lifecycle.natural_key`, `lifecycle.read_after_write`, `lifecycle.async` and attribute `write_only` are reserved for upcoming releases. They are currently **rejected** so that no Link depends on behaviour the provider does not yet implement.
+
+### Migrations
+
+```json
+"schema_version": 2,
+"migrations": [
+  { "from": 0, "ops": [ { "rename": { "from": "title", "to": "name" } } ] },
+  { "from": 1, "ops": [ { "drop": { "attribute": "legacy" } },
+                        { "set_default": { "attribute": "size", "value": 1 } } ] }
+]
+```
+
+Terraform calls the provider to upgrade old state. Terralink applies every migration from the state's version up to the current one, in order, and then validates the result against the current schema.
+
+## Data sources
+
+Data sources have `docs`, `attributes` and `deprecation`. Configurable attributes are inputs, and computed attributes are outputs. Resource-only flags (`stable`, `replace_on_change`, `default`) are rejected.
+
+## Attributes
+
+| Field | Description |
+|---|---|
+| `type` | `string`, `bool`, `int64`, `number`, `list`, `set`, `map`, `object`, or `nested` |
+| `element` | For `list`/`set`/`map`: element type spec, for example `{ "type": "string" }`. |
+| `fields` | For `object`: map of field name to type spec. |
+| `nesting`, `attributes` | For `nested`: `single`, `list`, `set` or `map`, plus nested attribute definitions. Each nested attribute has its own flags, validators and docs. |
+| `required` / `optional` / `computed` | Combinations: `required`; `optional`; `computed`; `optional`+`computed` (the service fills a value when it is not configured). |
+| `stable` | Computed only. The value never changes after creation (for example `id`), so plans show the known value instead of "known after apply". |
+| `sensitive` | Redacted in plan output. Still stored in state. |
+| `replace_on_change` | Changing the value replaces the resource. |
+| `default` | Static default for `optional`+`computed` attributes. Must match the type; for `number`, use a string. |
+| `validators` | `min_length`, `max_length`, `pattern` (RE2), `one_of`, `one_of_docs`, `min`, `max`, `min_items`, `max_items`. Terraform enforces them at plan time. |
+| `description`, `description_md`, `example` | Shown in editor hover, `terraform providers schema -json`, and generated docs. |
+| `deprecation` | Attribute-level deprecation warning. |
+
+## Documentation
+
+Every level carries documentation that reaches users through Terraform tooling. The provider sets `Description` and `MarkdownDescription` from it.
+
+```json
+"docs": {
+  "summary": "A Foo widget.",
+  "description_md": "Manages a **widget**. Changing `region` replaces it.",
+  "category": "Widgets",
+  "examples": [ { "title": "Basic", "hcl": "resource \"terralink_foo_widget\" \"x\" { … }" } ],
+  "notes": [ { "kind": "warning", "md": "`token` is stored in state." } ],
+  "see_also": ["https://foo.example.com/docs/widgets"]
+}
+```
+
+Write examples with the default `terralink_` prefix. Documentation is part of the digest, so a documentation change is a new contract.
