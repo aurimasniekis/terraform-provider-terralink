@@ -92,7 +92,7 @@ _Last updated: 2026-12-10_
 | macOS, Go 1.27.2, Terraform **1.17.0** | All unit, acceptance and e2e tests pass (`-race`) |
 | macOS, Terraform **1.6.6, 1.8.5, 1.10.5, 1.11.4, 1.12.2** | Acceptance and e2e tests pass. Gated tests skip below their version: `moved` needs 1.8, write-only 1.11, identity 1.12. Each gated feature ran on its first supported version. |
 | macOS, Go **1.26.9** (minimum) | Unit tests of all five modules pass |
-| Linux and Windows | Test binaries **compile** (`GOOS=… go test -c`). They have **not been run**. |
+| Linux and Windows | The acceptance job runs on Windows (Terraform 1.17) in CI and blocks merges, like Linux and macOS. No local Windows run is recorded. |
 | OpenTofu | Not tested |
 
 ### Benchmarks (macOS, Apple M1 Max, Go 1.27.2; indicative only)
@@ -107,7 +107,7 @@ These are run once per CI build (`-benchtime 1x`) so they keep compiling. CI doe
 
 ## Known gaps and risks
 
-- CI has never run on GitHub. Windows behaviour (file locking, atomic rename) is untested at runtime.
+- Windows behaviour (file locking, atomic rename) is covered only by the CI acceptance job, which blocks merges. It has not been checked by hand on Windows.
 - A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
 - Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
 - The provider address is `aurimasniekis/terralink`. A signing key is needed before the first release.

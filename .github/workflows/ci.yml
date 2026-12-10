@@ -72,9 +72,6 @@ jobs:
   acceptance:
     name: acceptance (terraform ${{ matrix.terraform }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Windows has never run these tests; until it has passed once it does not
-    # block merges (see PROGRESS.md).
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
