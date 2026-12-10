@@ -33,6 +33,17 @@ const adrs = [
   ['0011-newer-terraform-features', 'Newer Terraform features'],
 ].map(([file, text]) => ({ text: `${file.slice(0, 4)}: ${text}`, link: `/architecture/adr/${file}` }))
 
+// Classifies one line of Terraform plan output by its change marker.
+function planLineKind(line: string): string | undefined {
+  if (/^Error:/.test(line)) return 'error'
+  if (/^\s*#/.test(line)) return 'comment'
+  if (/^\s*-\/\+/.test(line)) return 'replace'
+  if (/^\s*\+/.test(line)) return 'add'
+  if (/^\s*-/.test(line)) return 'destroy'
+  if (/^\s*~/.test(line)) return 'change'
+  return undefined
+}
+
 const description = 'Terraform support for your service, without writing a provider. Publish a schema, serve a small open HTTP protocol, and get typed Terraform resources through one shared provider.'
 
 export default defineConfig({
@@ -55,6 +66,21 @@ export default defineConfig({
   ],
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
+    // `tfplan` fences hold unedited Terraform plan output. They are an empty
+    // grammar for Shiki (one plain-text token per line); the transformer below only adds a class per line, so the text
+    // (and copying it) is untouched and custom.css does the colouring.
+    languages: [{ name: 'tfplan', scopeName: 'text.tfplan', patterns: [] } as any],
+    codeTransformers: [
+      {
+        name: 'terraform-plan-lines',
+        line(node) {
+          if (this.options.lang !== 'tfplan') return
+          const text = node.children.map((c) => (c.type === 'element' ? c.children.map((t) => (t.type === 'text' ? t.value : '')).join('') : '')).join('')
+          const kind = planLineKind(text)
+          if (kind) this.addClassToHast(node, 'tf-' + kind)
+        },
+      },
+    ],
   },
   themeConfig: {
     logo: '/logo.svg',

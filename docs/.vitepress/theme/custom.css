@@ -166,5 +166,33 @@
   .tl-plans { grid-template-columns: 1fr; }
 }
 
+/* Terraform plan output (`tfplan` fences): colour lines by change marker, like
+   the Terraform CLI. Classes come from the transformer in config.mts. */
+:root {
+  --tf-add: #1a7f37;
+  --tf-destroy: #cf222e;
+  --tf-change: #9a6700;
+  --tf-replace: #bc4c00;
+  --tf-dim: var(--vp-c-text-3);
+}
+.dark {
+  --tf-add: #56d364;
+  --tf-destroy: #ff7b72;
+  --tf-change: #e3b341;
+  --tf-replace: #ffa657;
+}
+.vp-doc div[class*='language-'] .line.tf-add,
+.vp-doc div[class*='language-'] .line.tf-add span { color: var(--tf-add); }
+.vp-doc div[class*='language-'] .line.tf-destroy,
+.vp-doc div[class*='language-'] .line.tf-destroy span { color: var(--tf-destroy); }
+.vp-doc div[class*='language-'] .line.tf-change,
+.vp-doc div[class*='language-'] .line.tf-change span { color: var(--tf-change); }
+.vp-doc div[class*='language-'] .line.tf-replace,
+.vp-doc div[class*='language-'] .line.tf-replace span { color: var(--tf-replace); font-weight: 600; }
+.vp-doc div[class*='language-'] .line.tf-error,
+.vp-doc div[class*='language-'] .line.tf-error span { color: var(--tf-destroy); font-weight: 600; }
+.vp-doc div[class*='language-'] .line.tf-comment,
+.vp-doc div[class*='language-'] .line.tf-comment span { color: var(--tf-dim); }
+
 .tl-section > h2 + .tl-grid-3, .tl-section > h2 + .tl-grid-2 { margin-top: 28px; }
 .tl-diagram p { margin: 0; }
