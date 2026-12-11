@@ -157,7 +157,7 @@ func TestAccKeepPriorContractViolation(t *testing.T) {
 			{
 				PreConfig:   func() { s.SetBreakTier(true) },
 				Config:      profileConfig(url, "App", "changed", "", ""),
-				ExpectError: regexp.MustCompile(`(?s)tier.*planned|planned.*tier`),
+				ExpectError: regexp.MustCompile(`(?s)Attribute: tier\s+planned "standard", returned "premium".*Error code: contract_violation`),
 			},
 			{
 				// Back to a correct gateway: the refresh adopts the value

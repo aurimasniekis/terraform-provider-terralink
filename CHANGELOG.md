@@ -31,7 +31,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - Update plans keep the prior value of unconfigured `keep_prior` attributes, so service defaults and derived values no longer show `(known after apply)` on every change. Create and replacement plans are unchanged, and Links that don't use `keep_prior` plan exactly as before.
 - Destroy plans for `lifecycle.detach_on_delete` types warn that the object remains in the service.
-- The "changed a planned value" error now names the nested attribute, attaches to it (lists, maps and nested attributes; a set element attaches to the set), prints the planned and returned values with the same redaction, and shows `contract_violation` as its error code. Gateway diagnostics with a nested `path` attach to the nested attribute too.
+- The "changed a planned value" error now names the nested attribute, attaches to it (lists, maps and nested attributes; a set element attaches to the set), prints the planned and returned values with the same redaction, and shows `contract_violation` as its error code. The detail also names the attribute (`Attribute: rules[0].priority`), because Terraform can only point at attributes that appear in the configuration. Gateway diagnostics with a nested `path` attach to the nested attribute too.
 
 ### Release
 

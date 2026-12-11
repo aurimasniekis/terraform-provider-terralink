@@ -666,6 +666,12 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 		}
 		detail += ctxInfo + ref
 		p, hasPath := pointerToPath(base, attrs, d.Path)
+		if hasPath && d.Code == protocol.CodeContractViolation && !p.Equal(base) {
+			// Terraform can only point at configured attributes, so name
+			// the attribute in the text too (a kept or computed value is
+			// often not in the configuration).
+			detail = "Attribute: " + p.String() + "\n" + detail
+		}
 		s := summary + ": " + d.Summary
 		switch {
 		case d.Severity == protocol.SeverityWarning && hasPath:
