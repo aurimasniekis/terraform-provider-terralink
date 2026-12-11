@@ -3,10 +3,10 @@
 A Link contract is identified by its **digest**:
 
 ```
-digest = "sha256:" + lowercase_hex( SHA-256( canonical_bytes(document) ) )
+digest = "sha256:" + lowercase_hex( SHA-256( canonical_bytes( contract_form(document) ) ) )
 ```
 
-The canonical bytes follow [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JSON Canonicalization Scheme, JCS), restricted to a subset that every language can reproduce exactly. A gateway, a static file, and an implementation in any language must compute the same digest for the same document. This page is the normative specification.
+The [contract form](#contract-form) is the document without its documentation, so a documentation fix keeps the digest. The canonical bytes follow [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) (JSON Canonicalization Scheme, JCS), restricted to a subset that every language can reproduce exactly. A gateway, a static file, and an implementation in any language must compute the same digest for the same document. This page is the normative specification.
 
 ## Accepted input
 
@@ -29,9 +29,24 @@ Rule 5 removes the only part of JCS that is hard to implement identically (ECMAS
 - Integers are written in plain decimal: no leading zeros, no plus sign, and `-0` becomes `0`.
 - Strings: `"` and `\` are escaped as `\"` and `\\`. U+0008, U+0009, U+000A, U+000C and U+000D become `\b`, `\t`, `\n`, `\f` and `\r`. Other characters below U+0020 become `\u00xx` with lowercase hex. Everything else, including `/`, U+007F and U+2028, is written literally as UTF-8.
 
+## Contract form
+
+The digest covers the contract, not its documentation ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)). `contract_form` removes these members wherever they are present, and nothing else:
+
+| Location | Removed members |
+|---|---|
+| `link` | `name`, `summary`, `description_md`, `homepage`, `support`, `auth_notes_md`, `runtime_hint` |
+| `resources.<type>` and `data_sources.<type>` | `docs`, `deprecation` |
+| `resources.<type>.identity` | `import_id_description` |
+| `resources.<type>.removed` | `message`, `since` |
+| every attribute object, at any depth of `attributes` | `description`, `description_md`, `example`, `deprecation` |
+| an attribute's `validators` | `one_of_docs` |
+
+Removal is by position: an attribute *named* `description` stays, only the member `description` of an attribute object goes. Objects left empty (for example `"removed": {}`) stay. The canonical form of the whole document is still what sources serve and caches store; in Go, `schema.ContractForm` returns the contract form's canonical bytes.
+
 ## Test vectors
 
-[`canonical-vectors.json`](/schemas/canonical-vectors.json) lists inputs with their canonical form and digest, plus inputs that must be rejected. The canonical forms were written by hand from RFC 8785, and the digests were computed independently of the Go SDK. The Go SDK is tested against this file.
+[`canonical-vectors.json`](/schemas/canonical-vectors.json) lists inputs with their canonical form, their contract form when it differs, and their digest, plus inputs that must be rejected. The canonical forms were written by hand from RFC 8785, and the digests were computed independently of the Go SDK. The Go SDK is tested against this file.
 
 ```json
 { "name": "utf-16 key order",

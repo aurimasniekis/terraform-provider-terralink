@@ -32,7 +32,8 @@ const DigestPrefix = "sha256:"
 // ErrDuplicateKey is returned for JSON objects that repeat a key.
 var ErrDuplicateKey = errors.New("duplicate object key")
 
-// Digest returns the contract digest ("sha256:<hex>") of canonical bytes.
+// Digest returns "sha256:<hex>" of the given bytes. The contract digest of a
+// document is Digest of its ContractForm.
 func Digest(canonical []byte) string {
 	sum := sha256.Sum256(canonical)
 	return DigestPrefix + hex.EncodeToString(sum[:])
@@ -282,17 +283,32 @@ func writeString(buf *bytes.Buffer, s string) {
 }
 
 // CanonicalJSON returns the RFC 8785 canonical form of arbitrary JSON input
-// that satisfies the schema document number rules, plus its digest.
+// that satisfies the schema document number rules, plus its contract digest:
+// the SHA-256 of its ContractForm, which leaves out documentation members
+// (ADR 0013). For input that is not a schema document the two forms are the
+// same.
 func CanonicalJSON(data []byte) (canonical []byte, digest string, err error) {
 	v, err := decodeStrict(data)
 	if err != nil {
 		return nil, "", err
 	}
-	var buf bytes.Buffer
-	if err := writeCanonical(&buf, v); err != nil {
+	if canonical, err = canonicalBytes(v); err != nil {
 		return nil, "", err
 	}
-	return buf.Bytes(), Digest(buf.Bytes()), nil
+	stripDocMembers(v)
+	contract, err := canonicalBytes(v)
+	if err != nil {
+		return nil, "", err
+	}
+	return canonical, Digest(contract), nil
+}
+
+func canonicalBytes(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := writeCanonical(&buf, v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // PrettyJSON returns the deterministic, human-readable form of JSON input:

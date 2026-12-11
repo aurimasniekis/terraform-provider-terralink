@@ -123,5 +123,5 @@ A release build gets its version from the GoReleaser ldflags, and a `go install 
 ## Compatibility promises
 
 - **Protocol v1** changes only in backward-compatible ways: new optional fields and new operations that gateways may decline with `unsupported`. Anything else is protocol v2, and the provider will then speak both.
-- **Definition format `terralink.schema/v1`** follows the same rule. The digest algorithm never changes within v1.
+- **Definition format `terralink.schema/v1`** follows the same rule. The digest algorithm, including which members count as documentation ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)), never changes within v1 from 0.2.0 on.
 - **Provider and SDK** follow semantic versioning from 1.0.0. Before 1.0.0, minor versions may break, and the changelog says how.

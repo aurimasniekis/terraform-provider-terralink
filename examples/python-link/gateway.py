@@ -32,7 +32,8 @@ PROTOCOL = "1"
 MAX_BODY = 16 << 20
 
 # ---------------------------------------------------------------------------
-# 1. Contract digest: sha256 over the canonical form (RFC 8785 subset)
+# 1. Contract digest: sha256 over the canonical form (RFC 8785 subset) of
+#    the document without its documentation members (contract_form)
 # ---------------------------------------------------------------------------
 
 MAX_DOC, MAX_DEPTH, MAX_SAFE = 4 << 20, 64, 2**53 - 1
@@ -109,8 +110,58 @@ def canonical(v):
     return json.dumps(v, ensure_ascii=False)  # str, int, True/False/None
 
 
+LINK_DOCS = ("name", "summary", "description_md", "homepage", "support", "auth_notes_md", "runtime_hint")
+TYPE_DOCS = ("docs", "deprecation")
+ATTRIBUTE_DOCS = ("description", "description_md", "example", "deprecation")
+
+
+def _drop(obj, names):
+    return {k: v for k, v in obj.items() if k not in names} if isinstance(obj, dict) else obj
+
+
+def _attributes(attrs):
+    if not isinstance(attrs, dict):
+        return attrs
+    out = {}
+    for name, a in attrs.items():
+        a = _drop(a, ATTRIBUTE_DOCS)
+        if isinstance(a, dict):
+            if "validators" in a:
+                a["validators"] = _drop(a["validators"], ("one_of_docs",))
+            if "attributes" in a:
+                a["attributes"] = _attributes(a["attributes"])
+        out[name] = a
+    return out
+
+
+def contract_form(doc):
+    """The document without its documentation members, removed by position
+    (an attribute named "description" stays). See ADR 0013."""
+    if not isinstance(doc, dict):
+        return doc
+    doc = dict(doc)
+    if "link" in doc:
+        doc["link"] = _drop(doc["link"], LINK_DOCS)
+    for key in ("resources", "data_sources"):
+        if not isinstance(doc.get(key), dict):
+            continue
+        types = {}
+        for tid, t in doc[key].items():
+            t = _drop(t, TYPE_DOCS)
+            if isinstance(t, dict):
+                if "identity" in t:
+                    t["identity"] = _drop(t["identity"], ("import_id_description",))
+                if "removed" in t:
+                    t["removed"] = _drop(t["removed"], ("message", "since"))
+                if "attributes" in t:
+                    t["attributes"] = _attributes(t["attributes"])
+            types[tid] = t
+        doc[key] = types
+    return doc
+
+
 def digest(doc):
-    return "sha256:" + hashlib.sha256(canonical(doc).encode("utf-8")).hexdigest()
+    return "sha256:" + hashlib.sha256(canonical(contract_form(doc)).encode("utf-8")).hexdigest()
 
 
 # ---------------------------------------------------------------------------

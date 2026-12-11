@@ -59,9 +59,29 @@ func Diff(old, new *Document) []Change {
 	if old.Link.ID == new.Link.ID && !reflect.DeepEqual(ol, nl) {
 		d.add(Info, "link", "documentation changed")
 	}
-	d.version(old.Link.Version, new.Link.Version)
+	d.version(contractChanged(old, new), old.Link.Version, new.Link.Version)
 	sort.SliceStable(d.changes, func(i, j int) bool { return rank(d.changes[i].Level) < rank(d.changes[j].Level) })
 	return d.changes
+}
+
+// contractChanged reports whether the contract parts of two documents
+// differ, ignoring the version and documentation (ADR 0013).
+func contractChanged(old, new *Document) bool {
+	return contractDigestWithoutVersion(old) != contractDigestWithoutVersion(new)
+}
+
+func contractDigestWithoutVersion(doc *Document) string {
+	c := *doc
+	c.Link.Version = ""
+	raw, err := json.Marshal(&c)
+	if err != nil {
+		return ""
+	}
+	_, digest, err := CanonicalJSON(raw)
+	if err != nil {
+		return ""
+	}
+	return digest
 }
 
 // HasBreaking reports whether any change is breaking.
@@ -101,9 +121,8 @@ func keys[V any](a, b map[string]V) []string {
 	return out
 }
 
-func (d *differ) version(oldV, newV string) {
-	contentChanged := len(d.changes) > 0
-	if contentChanged && oldV == newV {
+func (d *differ) version(contractChanged bool, oldV, newV string) {
+	if contractChanged && oldV == newV {
 		d.add(Warning, "link.version", "the definition changed but the version is still %q; bump it so users can tell the contracts apart", newV)
 	}
 	if !HasBreaking(d.changes) {

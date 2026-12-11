@@ -81,4 +81,4 @@ See [Evolving a Link](../authoring/evolving.md).
 
 ### Is a documentation change a new contract?
 
-Yes. The digest covers the whole document, documentation included, because documentation reaches users through Terraform too. Serve the previous contract until users have adopted the new one, as for any other change.
+No. The digest covers the contract form of the definition, which leaves out descriptions, examples, notes, deprecation messages and the Link's name and support details ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)). A documentation fix keeps the digest, so pins keep working; projects see the new text when they refresh their `.terralink.cache`.

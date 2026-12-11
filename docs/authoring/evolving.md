@@ -4,11 +4,12 @@ Users run your Link through a pinned contract, recorded in their `.terralink.cac
 
 ## Versions and contracts
 
-- The contract is the digest of the canonical definition. **Any** change produces a new contract, including a documentation fix.
-- `link.version` is for humans. Use semantic versioning:
-  - patch for documentation-only changes;
+- The contract is the digest of the canonical definition **without its documentation** ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)). Any change to types, attributes, flags, validators, defaults, identity, lifecycle, migrations or `link.version` produces a new contract. A documentation-only change (descriptions, examples, notes, deprecation messages, Link name and support details) keeps the digest.
+- Documentation-only changes need no new version and no second contract: deploy them, and pinned projects pick up the new text when their `.terralink.cache` entry is refreshed (`TERRALINK_REFRESH`). The committed cache file shows the text change in review.
+- `link.version` names the contract. Use semantic versioning:
   - minor for compatible additions;
-  - major for breaking changes.
+  - major for breaking changes;
+  - patch for behaviour fixes that keep the contract compatible.
 - A gateway can serve several contracts at once. Pass every supported `*link.Frozen` to `gateway.New`, and keep old contracts until no project uses them. The gateway routes each request by the digest it carries. A gateway that has dropped a contract answers `409 incompatible_contract`, and the user is told how to adopt a supported one.
 
 ## Check every change with `terralink diff`
@@ -18,7 +19,7 @@ terralink diff schemas/foo.v1.0.0.json schemas/foo.v1.1.0.json
 ```
 
 ```text
-foo 1.0.0 (sha256:0ea55008132c…) → 1.1.0 (sha256:885513e8c9e5…)
+foo 1.0.0 (sha256:243c2fdb193e…) → 1.1.0 (sha256:885513e8c9e5…)
 
 WARNING  resources.widget.attributes.size: default changed from 1 to 2: instances that do not set it plan an update
 INFO     resources.widget.attributes.labels: attribute added

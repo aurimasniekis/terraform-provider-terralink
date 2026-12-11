@@ -1,6 +1,6 @@
 # Schema reference (`terralink.schema/v1`)
 
-A Link's schema is a JSON document. The Go SDK generates it from `link.New` and `Resource` registrations, but any tool can produce it. Its identity is the **contract digest**: `sha256:` followed by the SHA-256 of its [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical form. Formatting and key order do not affect the digest.
+A Link's schema is a JSON document. The Go SDK generates it from `link.New` and `Resource` registrations, but any tool can produce it. Its identity is the **contract digest**: `sha256:` followed by the SHA-256 of the [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) canonical form of the document without its documentation members. Formatting, key order and documentation text do not affect the digest.
 
 ```json
 {
@@ -135,4 +135,4 @@ Every level carries documentation that reaches users through Terraform tooling. 
 }
 ```
 
-Write examples with the default `tl_` prefix. `terralink validate` parses each example and checks the blocks for your own types: unknown, read-only or missing required arguments are errors. `terralink docs` rewrites examples to a project's prefix. Documentation is part of the digest, so a documentation change is a new contract.
+Write examples with the default `tl_` prefix. `terralink validate` parses each example and checks the blocks for your own types: unknown, read-only or missing required arguments are errors. `terralink docs` rewrites examples to a project's prefix. Documentation is not part of the digest, so a documentation fix keeps the contract.

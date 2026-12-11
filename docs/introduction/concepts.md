@@ -43,7 +43,7 @@ The project file that lists **which** Links a Terraform project uses and **where
 ```hcl
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
+  digest = "sha256:243c2fdb193ed3fad119790abcdceb8465379476aa7342ca21b8ab026790eb1b"
 }
 ```
 

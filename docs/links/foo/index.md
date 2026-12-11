@@ -6,7 +6,7 @@ Manages widgets in the Foo service.
 |---|---|
 | Link ID | `foo` |
 | Version | 1.0.0 |
-| Contract digest | `sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532` |
+| Contract digest | `sha256:243c2fdb193ed3fad119790abcdceb8465379476aa7342ca21b8ab026790eb1b` |
 | Protocol | 1 |
 
 ## Setup

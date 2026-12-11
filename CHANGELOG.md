@@ -4,7 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Breaking
+
+- The contract digest no longer covers documentation ([ADR 0013](docs/architecture/adr/0013-digest-excludes-docs.md)). It is the SHA-256 of the canonical *contract form*: the document without descriptions, examples, notes, deprecation messages and Link name or support details. A documentation fix now keeps the contract. **Every digest changes once**: re-pin `digest` values and refresh `.terralink.cache` (`TERRALINK_REFRESH=all`). Implementations in other languages must apply the contract form; the canonical vectors include it.
+
 ### SDK
+
+- `schema.ContractForm` returns the canonical contract form of a document. `terralink diff` no longer asks for a version bump when only documentation changed.
 
 - The conformance suite and `terralink conformance` now delete every object they created, even when a contract check fails mid-case or the run is cancelled. Cleanup failures are reported in their own section and fail the run.
 
