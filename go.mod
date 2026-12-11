@@ -2,7 +2,7 @@ module github.com/aurimasniekis/terraform-provider-terralink
 
 go 1.26.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // The SDK lives in this repository as a separate module and is consumed at its
 // tagged release. go.work still uses the local copy for development.

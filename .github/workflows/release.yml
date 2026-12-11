@@ -59,6 +59,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+          # sdk/* tags can share this commit; version from the tag that started the run.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
       - name: Smoke test the linux/amd64 archive
         run: scripts/release-smoke.sh dist
 

@@ -10,6 +10,18 @@ version: 2
 
 project_name: terraform-provider-terralink
 
+# The SDK and adapters are tagged in the same repository (sdk/vX.Y.Z,
+# sdk/adapters/*/vX.Y.Z) and, at release time, share a commit with the provider
+# tag. Only plain v* tags version the provider.
+# ignore_tags is a glob for the nearest-tag lookup (git describe --exclude) but
+# an exact match for tags pointing at HEAD; there, tag_sort puts v* tags before
+# sdk/* ones (v > s). The release workflow also pins the tag it was started by
+# (GORELEASER_CURRENT_TAG).
+git:
+  tag_sort: -version:refname
+  ignore_tags:
+    - "sdk/*"
+
 builds:
   - main: .
     env:
