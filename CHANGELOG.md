@@ -39,7 +39,7 @@ Every contract digest changes in this release, so it is a minor version bump und
 
 - The conformance suite supports write-only attributes. It sends their values in `config` only, plans and passes them as null, and fails a gateway that returns a value for one in any response (create, idempotent retry, lookup, read, update or import), naming the attribute without printing the value. A value returned by a failing gateway is not kept in the suite's records.
 - The suite plans `keep_prior` attributes like the provider, so a gateway that changes a kept value on update fails "update keeps planned values". For `lifecycle.detach_on_delete` types it skips "read after delete is not_found" and lists the instance as left in place by design.
-- The suite and `terralink conformance` delete every object they created, even when a contract check fails mid-case, an idempotent retry creates a duplicate, or the run is cancelled. Cleanup failures are reported in their own section and fail the run.
+- The suite and `terralink conformance` delete every object they created, even when a contract check fails mid-case, an idempotent retry creates a duplicate, or the run is cancelled. In `terralink conformance`, the first Ctrl-C stops the run and cleans up, and a second Ctrl-C exits at once ([#14](https://github.com/aurimasniekis/terraform-provider-terralink/pull/14)). Cleanup failures are reported in their own section and fail the run.
 - `terralink diff` no longer asks for a version bump when only documentation changed.
 
 ### Release

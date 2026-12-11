@@ -50,7 +50,7 @@ Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. 
 
 ### 2. Tag the SDK
 
-Tag an up-to-date `main` explicitly, not whatever the local checkout points at (or the SHA you verified, in place of `origin/main`):
+Once the release pull request (the changelog, the upgrade guide and the version records) is merged, tag its commit on `origin/main`, not whatever the local checkout points at:
 
 ```sh
 git fetch origin
