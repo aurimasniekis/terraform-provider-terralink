@@ -196,6 +196,9 @@ const (
 	CodeIncompatibleContract = "incompatible_contract"
 	CodeUnsupported          = "unsupported"
 	CodeInternal             = "internal"
+	// CodeContractViolation reports a gateway response that breaks the
+	// Link contract, for example a result that changes a planned value.
+	CodeContractViolation = "contract_violation"
 )
 
 // StatusForCode maps an error code to its HTTP status.
@@ -217,6 +220,8 @@ func StatusForCode(code string) int {
 		return http.StatusServiceUnavailable
 	case CodeUnsupported:
 		return http.StatusNotImplemented
+	case CodeContractViolation:
+		return http.StatusInternalServerError
 	default:
 		return http.StatusInternalServerError
 	}

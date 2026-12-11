@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Protocol and SDK
+
+- A new error code, `contract_violation` (HTTP 500, never retried), reports a gateway result that breaks the Link contract: an unknown attribute, a wrong type, a null required value, or a changed planned value. The SDK used `internal` for these before, so anything matching `internal` from SDK gateways for this case sees the new code.
+- The SDK compares planned and returned values at any depth. A changed planned value is reported at the deepest differing element, with its JSON Pointer in `path` and both values in the detail (`planned null, returned "high"`). Scalars are printed in full and whole collections up to 2 KiB. Sensitive values print as `(sensitive value)` and write-only values are never read or printed. `link.CheckPlannedPreserved` uses the same check.
+
+### Provider
+
+- The "changed a planned value" error now names the nested attribute, attaches to it (lists, maps and nested attributes; a set element attaches to the set), prints the planned and returned values with the same redaction, and shows `contract_violation` as its error code. Gateway diagnostics with a nested `path` attach to the nested attribute too.
+
 ## [0.1.0] - 2026-12-11
 
 The first release. It is an early 0.x release for evaluation and pilots, not production-ready: before 1.0, minor versions may change the protocol, the schema format or the provider configuration. The provider is published on the Terraform Registry as `aurimasniekis/terralink`. The SDK module is tagged `sdk/v0.1.0`, and the fasthttp and Fiber adapter modules are tagged `v0.1.0` under `sdk/adapters/`.

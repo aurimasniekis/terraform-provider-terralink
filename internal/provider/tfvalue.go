@@ -8,8 +8,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
 // numberPrecision matches Terraform's arbitrary-precision numbers.
@@ -262,21 +266,40 @@ func getAttr(obj tftypes.Value, name string) (tftypes.Value, bool) {
 	return v, ok
 }
 
+// inconsistency is a planned value that a gateway response changed. Its
+// Pointer names the deepest differing element; the values are kept so the
+// diagnostic can print them (redacted for sensitive attributes).
+type inconsistency struct {
+	Pointer  string
+	Reason   string
+	Planned  tftypes.Value
+	Returned tftypes.Value
+}
+
+func (e *inconsistency) Error() string {
+	return displayPath(e.Pointer) + ": " + e.Reason
+}
+
+func inconsistent(ptr, reason string, planned, returned tftypes.Value) *inconsistency {
+	return &inconsistency{Pointer: ptr, Reason: reason, Planned: planned, Returned: returned}
+}
+
 // checkConsistent verifies that every known value in planned is unchanged in
 // actual, mirroring Terraform's own "inconsistent result after apply" rule
-// so failures can be reported with the Link and attribute named.
+// so failures can be reported with the Link and attribute named. A failure
+// is an *inconsistency at the deepest differing element.
 func checkConsistent(planned, actual tftypes.Value, path string) error {
 	if !planned.IsKnown() {
 		return nil
 	}
 	if planned.IsNull() {
 		if !actual.IsNull() {
-			return fmt.Errorf("%s: planned null, gateway returned a value", displayPath(path))
+			return inconsistent(path, "planned null, gateway returned a value", planned, actual)
 		}
 		return nil
 	}
 	if actual.IsNull() || !actual.IsKnown() {
-		return fmt.Errorf("%s: planned a value, gateway returned null", displayPath(path))
+		return inconsistent(path, "planned a value, gateway returned null", planned, actual)
 	}
 	t := planned.Type()
 	switch {
@@ -285,7 +308,7 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 		_ = planned.As(&pe)
 		_ = actual.As(&ae)
 		if len(pe) != len(ae) {
-			return fmt.Errorf("%s: planned %d elements, gateway returned %d", displayPath(path), len(pe), len(ae))
+			return inconsistent(path, fmt.Sprintf("planned %d elements, gateway returned %d", len(pe), len(ae)), planned, actual)
 		}
 		for i := range pe {
 			if err := checkConsistent(pe[i], ae[i], path+"/"+strconv.Itoa(i)); err != nil {
@@ -298,7 +321,7 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 		_ = planned.As(&pm)
 		_ = actual.As(&am)
 		if t.Is(tftypes.Map{}) && len(pm) != len(am) {
-			return fmt.Errorf("%s: planned %d map entries, gateway returned %d", displayPath(path), len(pm), len(am))
+			return inconsistent(path, fmt.Sprintf("planned %d map entries, gateway returned %d", len(pm), len(am)), planned, actual)
 		}
 		keys := make([]string, 0, len(pm))
 		for k := range pm {
@@ -308,7 +331,7 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 		for _, k := range keys {
 			av, ok := am[k]
 			if !ok {
-				return fmt.Errorf("%s/%s: missing from gateway response", displayPath(path), k)
+				return inconsistent(path+"/"+escapePointer(k), "missing from gateway response", pm[k], tftypes.NewValue(pm[k].Type(), nil))
 			}
 			if err := checkConsistent(pm[k], av, path+"/"+escapePointer(k)); err != nil {
 				return err
@@ -320,15 +343,53 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 			return nil
 		}
 		if !planned.Equal(actual) {
-			return fmt.Errorf("%s: planned set differs from the gateway response", displayPath(path))
+			return inconsistent(path, "planned set differs from the gateway response", planned, actual)
 		}
 		return nil
 	}
 	if !planned.Equal(actual) {
-		// Values are deliberately not printed: they may be sensitive.
-		return fmt.Errorf("%s: the gateway returned a different value than planned", displayPath(path))
+		return inconsistent(path, "the gateway returned a different value than planned", planned, actual)
 	}
 	return nil
+}
+
+// maxPrintedValue caps how much of a collection is printed in a diagnostic.
+const maxPrintedValue = 2048
+
+// sensitivePlaceholder replaces the values of sensitive and write-only
+// attributes in diagnostics.
+const sensitivePlaceholder = "(sensitive value)"
+
+// describe renders a planned/returned pair for a diagnostic. Values under a
+// sensitive or write-only attribute are never printed; scalars are printed
+// in full and collections capped.
+func (e *inconsistency) describe(attrs map[string]*schema.Attribute) string {
+	_, _, redact := walkPointer(path.Empty(), attrs, e.Pointer)
+	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, redact), displayValue(e.Returned, redact))
+}
+
+func displayValue(v tftypes.Value, redact bool) string {
+	switch {
+	case !v.IsKnown():
+		return "(unknown)"
+	case v.IsNull():
+		return "null"
+	case redact:
+		return sensitivePlaceholder
+	}
+	raw, _, err := toWire(v, nil)
+	if err != nil {
+		return "(unprintable value)"
+	}
+	s := string(raw)
+	if len(s) > maxPrintedValue && !v.Type().Is(tftypes.String) && !v.Type().Is(tftypes.Number) && !v.Type().Is(tftypes.Bool) {
+		cut := maxPrintedValue
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		return fmt.Sprintf("%s... (truncated, %d bytes)", s[:cut], len(s))
+	}
+	return s
 }
 
 func displayPath(p string) string {
