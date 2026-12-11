@@ -16,6 +16,7 @@ go build -o terralink ./cmd/terralink
 - `--link foo` fetches the definition from the gateway's schema endpoint. `--schema foo.schema.json` uses a file instead, which is the right choice if the gateway does not host its schema.
 - `-H` adds a header and may be repeated. `${VAR}` in the value is expanded from the environment, which keeps credentials out of shell history. Header values are never printed.
 - The exit status is non-zero if any check fails.
+- Everything the suite creates is deleted at the end of the run, even when a check fails or the run is cancelled. A delete that fails is listed in its own "Cleanup failures" section with the object's identity, and makes the exit status non-zero. If a create response has no identity, the suite reports that it cannot clean up, and the object may need removing by hand.
 
 ::: warning
 Lifecycle checks create, update, import and delete real objects. Point the suite at a test environment.

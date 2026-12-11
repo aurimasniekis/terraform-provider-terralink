@@ -30,6 +30,13 @@ type Store struct {
 // NewStore returns an empty store.
 func NewStore() *Store { return &Store{widgets: map[string]Widget{}} }
 
+// Len returns how many widgets the store holds.
+func (s *Store) Len() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.widgets)
+}
+
 func (s *Store) Create(_ context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
 	var w Widget
 	if err := req.Planned.Decode(&w); err != nil {

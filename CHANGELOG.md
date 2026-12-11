@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - A new error code, `contract_violation` (HTTP 500, never retried), reports a gateway result that breaks the Link contract: an unknown attribute, a wrong type, a null required value, or a changed planned value. The SDK used `internal` for these before, so anything matching `internal` from SDK gateways for this case sees the new code.
 - The SDK compares planned and returned values at any depth. A changed planned value is reported at the deepest differing element, with its JSON Pointer in `path` and both values in the detail (`planned null, returned "high"`). Scalars are printed in full and whole collections up to 2 KiB. Sensitive values print as `(sensitive value)` and write-only values are never read or printed. `link.CheckPlannedPreserved` uses the same check.
+- The conformance suite and `terralink conformance` now delete every object they created, even when a contract check fails mid-case or the run is cancelled. Cleanup failures are reported in their own section and fail the run.
 
 ### Provider
 

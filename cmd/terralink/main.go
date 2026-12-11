@@ -40,6 +40,12 @@ func main() {
 	version = buildinfo.Current(version)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	// After the first Ctrl-C, stop catching signals so a second one kills
+	// the process instead of waiting for cleanup.
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
 	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -231,6 +237,16 @@ func runConformance(ctx context.Context, args []string, stdout, stderr io.Writer
 			return 1
 		}
 	}
+	// Tell the user that cleanup is running after an interrupt.
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			fmt.Fprintln(stderr, "terralink: interrupted, cleaning up… (press Ctrl-C again to exit now)")
+		case <-done:
+		}
+	}()
 	rep, err := conformance.Run(ctx, conformance.Config{
 		Endpoint: *endpoint, Headers: headers, Document: doc, Fixtures: fx, HTTPClient: client, AsyncTimeout: *asyncTimeout,
 	})
