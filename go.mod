@@ -4,13 +4,8 @@ go 1.26.0
 
 toolchain go1.27.5
 
-// The SDK lives in this repository as a separate module. This replace points the
-// root module at the local copy so changes under sdk/ build during development.
-// The release removes it (docs/contributing/releasing.md, step 3) and step 9 restores it.
-replace github.com/aurimasniekis/terraform-provider-terralink/sdk => ./sdk
-
 require (
-	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.1.0
+	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.2.0
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/hcl/v2 v2.25.0
 	github.com/hashicorp/terraform-plugin-framework v1.19.0

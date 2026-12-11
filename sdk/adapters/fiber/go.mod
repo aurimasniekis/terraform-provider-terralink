@@ -3,7 +3,7 @@ module github.com/aurimasniekis/terraform-provider-terralink/sdk/adapters/fiber
 go 1.26.0
 
 require (
-	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.1.0
+	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.2.0
 	github.com/gofiber/fiber/v3 v3.7.0
 )
 
