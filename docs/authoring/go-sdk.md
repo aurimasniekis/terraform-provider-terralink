@@ -94,6 +94,10 @@ func (h *Jobs) Poll(ctx context.Context, req *link.PollRequest) (*link.PollRespo
 
 `req.Operation` says which operation is being polled. `Config`, `Planned`, `Prior` and `Private` are those of the original request. A finished create or update must keep every known planned value, as a synchronous one does.
 
+### Revisions and other patterns
+
+For services that guard updates with a revision or `If-Match`, free-form JSON attributes and mounting under a path prefix, see [Patterns](./patterns.md).
+
 ### Natural keys
 
 For a type with `lifecycle.natural_key`, implement `link.Finder`. The provider calls it after a create whose response was lost:
