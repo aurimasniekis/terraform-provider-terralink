@@ -22,6 +22,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### SDK
 
 - `linktest` plans `keep_prior` attributes like the provider.
+- The conformance suite plans `keep_prior` attributes like the provider, so a gateway that changes a kept value on update fails "update keeps planned values". For `lifecycle.detach_on_delete` types it skips "read after delete is not_found" and lists the instance as left in place by design.
 - `schema.ContractForm` returns the canonical contract form of a document. `terralink diff` no longer asks for a version bump when only documentation changed.
 - The conformance suite supports write-only attributes. It sends their values in `config` only, plans and passes them as null, and fails a gateway that returns a value for one, naming the attribute without printing the value.
 - New `link.PermissionDenied` and `link.Unauthenticated` helpers answer with the existing `permission_denied` (403) and `unauthenticated` (401) codes.

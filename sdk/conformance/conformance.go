@@ -370,11 +370,51 @@ func (r *runner) errorHandling(ctx context.Context) {
 
 // plan mirrors the provider: configured values, then defaults; computed
 // attributes without a value are unknown (stable ones keep their prior
-// value). Nested attributes are planned recursively.
+// value, and on update so do keep_prior ones whose unless_changed
+// attributes are unchanged). Nested attributes are planned recursively.
 func plan(def *schema.Resource, config map[string]any, prior map[string]any) (map[string]any, []string) {
 	var unknown []string
 	planned := planAttrs(def.Attributes, config, prior, "", &unknown)
+	if prior != nil {
+		unknown = keepPrior(def, config, planned, prior, unknown)
+	}
 	return planned, unknown
+}
+
+// keepPrior applies keep_prior to an update plan, as the provider does
+// (ADR 0012): in dependency order, an unconfigured, unknown keep_prior
+// attribute takes its prior value while every unless_changed attribute is
+// known and equal to its prior value. The update check then fails a
+// gateway that changes it.
+func keepPrior(def *schema.Resource, config, planned, prior map[string]any, unknown []string) []string {
+	isUnknown := func(name string) bool { return slices.Contains(unknown, "/"+name) }
+outer:
+	for _, name := range schema.KeepPriorOrder(def.Attributes) {
+		if v, set := config[name]; (set && v != nil) || !isUnknown(name) {
+			continue
+		}
+		for _, dep := range def.Attributes[name].KeepPrior.UnlessChanged {
+			if isUnknown(dep) || !sameJSON(planned[dep], prior[dep]) {
+				continue outer
+			}
+		}
+		planned[name] = prior[name]
+		unknown = slices.DeleteFunc(unknown, func(p string) bool { return p == "/"+name })
+	}
+	return unknown
+}
+
+// sameJSON compares values by their canonical JSON form, so numbers decoded
+// from JSON compare equal to Go integers in fixtures.
+func sameJSON(a, b any) bool {
+	ra, err1 := json.Marshal(a)
+	rb, err2 := json.Marshal(b)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	ca, _, err1 := schema.CanonicalJSON(ra)
+	cb, _, err2 := schema.CanonicalJSON(rb)
+	return err1 == nil && err2 == nil && bytes.Equal(ca, cb)
 }
 
 func planAttrs(attrs map[string]*schema.Attribute, config, prior map[string]any, at string, unknown *[]string) map[string]any {
@@ -849,15 +889,19 @@ func (r *runner) cleanup(ctx context.Context) {
 			continue
 		}
 		r.pass(prefix + "delete succeeds")
-		_, resp, err := r.resourceCall(ctx, typeID, protocol.OpRead, protocol.ResourceRequest{Prior: state})
-		if err != nil && resp != nil {
-			err = errorBody(resp, http.StatusNotFound, protocol.CodeNotFound)
-		} else if err == nil {
-			err = errors.New("read after delete still returns the instance")
+		if def.Lifecycle.DetachOnDelete {
+			r.skip(prefix+"read after delete is 404 not_found", "lifecycle.detach_on_delete: %s left in place by design", identity(def, r.created[typeID]))
+		} else {
+			_, resp, err := r.resourceCall(ctx, typeID, protocol.OpRead, protocol.ResourceRequest{Prior: state})
+			if err != nil && resp != nil {
+				err = errorBody(resp, http.StatusNotFound, protocol.CodeNotFound)
+			} else if err == nil {
+				err = errors.New("read after delete still returns the instance")
+			}
+			r.check(prefix+"read after delete is 404 not_found", err)
 		}
-		r.check(prefix+"read after delete is 404 not_found", err)
 
-		out, resp, err = r.resourceCall(ctx, typeID, protocol.OpDelete, del)
+		out, resp, err := r.resourceCall(ctx, typeID, protocol.OpDelete, del)
 		if err != nil && resp != nil && resp.status == http.StatusNotFound {
 			err = nil
 		} else if err == nil {
