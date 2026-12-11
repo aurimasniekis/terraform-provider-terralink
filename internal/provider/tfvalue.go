@@ -360,12 +360,17 @@ const maxPrintedValue = 2048
 // attributes in diagnostics.
 const sensitivePlaceholder = "(sensitive value)"
 
-// describe renders a planned/returned pair for a diagnostic. Values under a
-// sensitive or write-only attribute are never printed; scalars are printed
-// in full and collections capped.
+// describe renders a planned/returned pair for a diagnostic. Scalars are
+// printed in full and collections capped. A pointer under a sensitive or
+// write-only attribute, or one whose safe prefix is shorter than the pointer
+// (a map key or set position below such an attribute), prints the placeholder
+// for both sides, including null: even nullness is not revealed.
 func (e *inconsistency) describe(attrs map[string]*schema.Attribute) string {
-	_, _, redact := walkPointer(path.Empty(), attrs, e.Pointer)
-	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, redact, attrs, e.Pointer), displayValue(e.Returned, redact, attrs, e.Pointer))
+	w := walkPointerFull(path.Empty(), attrs, e.Pointer)
+	if w.redact || len(w.safe) < len(e.Pointer) {
+		return "planned " + sensitivePlaceholder + ", returned " + sensitivePlaceholder
+	}
+	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, attrs, e.Pointer), displayValue(e.Returned, attrs, e.Pointer))
 }
 
 // safePointer is the pointer cut at the first sensitive or write-only
@@ -374,14 +379,12 @@ func (e *inconsistency) safePointer(attrs map[string]*schema.Attribute) string {
 	return walkPointerFull(path.Empty(), attrs, e.Pointer).safe
 }
 
-func displayValue(v tftypes.Value, redact bool, attrs map[string]*schema.Attribute, ptr string) string {
+func displayValue(v tftypes.Value, attrs map[string]*schema.Attribute, ptr string) string {
 	switch {
 	case !v.IsKnown():
 		return "(unknown)"
 	case v.IsNull():
 		return "null"
-	case redact:
-		return sensitivePlaceholder
 	}
 	raw, _, err := toWire(v, nil)
 	if err != nil {

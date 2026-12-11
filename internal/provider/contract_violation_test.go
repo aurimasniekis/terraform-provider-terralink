@@ -194,3 +194,40 @@ func TestCollectionDifferenceNeverPrintsNestedSensitiveValues(t *testing.T) {
 		t.Errorf("plain detail changed: %q", out)
 	}
 }
+
+// Nullness of a sensitive value is not printed either: a missing key under a
+// sensitive map and a null returned for a sensitive attribute both read as the
+// placeholder, never as null.
+func TestSensitiveNullIsNeverPrinted(t *testing.T) {
+	const canary = "canary-null-3e8d"
+	attrs := contractAttrs()
+	str := tftypes.String
+	mp := func(kv map[string]string) tftypes.Value {
+		vals := map[string]tftypes.Value{}
+		for k, v := range kv {
+			vals[k] = tftypes.NewValue(str, v)
+		}
+		return tftypes.NewValue(tftypes.Map{ElementType: str}, vals)
+	}
+	err := checkConsistent(mp(map[string]string{"a": "1", canary: "2"}), mp(map[string]string{"a": "1", "other": "2"}), "/smap")
+	inc, ok := err.(*inconsistency)
+	if !ok || inc.Pointer != "/smap/"+canary {
+		t.Fatalf("got %v", err)
+	}
+	if got := inc.safePointer(attrs); got != "/smap" {
+		t.Errorf("safe pointer %q", got)
+	}
+	got := inc.describe(attrs)
+	if got != "planned (sensitive value), returned (sensitive value)" || strings.Contains(got, "null") || strings.Contains(got, canary) {
+		t.Errorf("describe = %q", got)
+	}
+
+	err = checkConsistent(tftypes.NewValue(str, "x"), tftypes.NewValue(str, nil), "/secret")
+	inc, ok = err.(*inconsistency)
+	if !ok {
+		t.Fatalf("got %v", err)
+	}
+	if got := inc.describe(attrs); got != "planned (sensitive value), returned (sensitive value)" {
+		t.Errorf("describe = %q", got)
+	}
+}
