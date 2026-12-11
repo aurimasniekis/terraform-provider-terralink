@@ -36,6 +36,10 @@ type resourceType struct {
 	tfType   tftypes.Type
 	address  string
 
+	// keepPrior lists the keep_prior attributes in unless_changed
+	// dependency order (ADR 0012).
+	keepPrior []string
+
 	hasIdentity    bool
 	identitySchema identityschema.Schema
 	identityType   tftypes.Object
@@ -103,8 +107,8 @@ func (r *linkResource) ready(diags *diag.Diagnostics) bool {
 
 func (r *linkResource) opName(op string) string { return op + " " + r.rt.typeName }
 
-// ModifyPlan maintains the terralink_contract attribute and blocks writes
-// to removed types.
+// ModifyPlan keeps prior values of keep_prior attributes, maintains the
+// terralink_contract attribute and blocks writes to removed types.
 func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return // destroy
@@ -114,20 +118,71 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 			r.rt.def.Removed.Message+"\n\nExisting instances can only be destroyed (remove the resource block) or forgotten with terraform state rm / a removed block.")
 		return
 	}
+	plan := req.Plan.Raw
+	if !req.State.Raw.IsNull() && len(r.rt.keepPrior) > 0 {
+		var err error
+		if plan, err = r.keepPrior(req.Config.Raw, plan, req.State.Raw); err != nil {
+			resp.Diagnostics.AddError("Internal error planning "+r.rt.typeName, err.Error())
+			return
+		}
+	}
 	contract := r.rt.link.Digest()
-	if !req.State.Raw.IsNull() && sameExceptContract(req.Plan.Raw, req.State.Raw) {
+	if !req.State.Raw.IsNull() && sameExceptContract(plan, req.State.Raw) {
 		if prior, ok := getAttr(req.State.Raw, ContractAttribute); ok && prior.IsKnown() && !prior.IsNull() {
 			var s string
 			_ = prior.As(&s)
 			contract = s
 		}
 	}
-	newPlan, err := withAttr(req.Plan.Raw, ContractAttribute, tftypes.NewValue(tftypes.String, contract))
+	newPlan, err := withAttr(plan, ContractAttribute, tftypes.NewValue(tftypes.String, contract))
 	if err != nil {
 		resp.Diagnostics.AddError("Internal error planning "+r.rt.typeName, err.Error())
 		return
 	}
 	resp.Plan.Raw = newPlan
+}
+
+// keepPrior applies keep_prior to an update plan (ADR 0012). In dependency
+// order, an unconfigured keep_prior attribute whose planned value is unknown
+// takes its prior value, provided every unless_changed attribute is fully
+// known and equal to its prior value. Create and destroy never get here, and
+// Terraform re-plans the create half of a replacement with a null prior.
+func (r *linkResource) keepPrior(config, plan, state tftypes.Value) (tftypes.Value, error) {
+	var cm, pm, sm map[string]tftypes.Value
+	if err := config.As(&cm); err != nil {
+		return plan, err
+	}
+	if err := plan.As(&pm); err != nil {
+		return plan, err
+	}
+	if err := state.As(&sm); err != nil {
+		return plan, err
+	}
+	changed := false
+outer:
+	for _, name := range r.rt.keepPrior {
+		if cv, ok := cm[name]; !ok || !cv.IsNull() {
+			continue // configured (or unknown in configuration): the configuration wins
+		}
+		if pv, ok := pm[name]; !ok || pv.IsKnown() {
+			continue // nothing to keep
+		}
+		prior, ok := sm[name]
+		if !ok || !prior.IsFullyKnown() {
+			continue
+		}
+		for _, dep := range r.rt.def.Attributes[name].KeepPrior.UnlessChanged {
+			if !pm[dep].IsFullyKnown() || !pm[dep].Equal(sm[dep]) {
+				continue outer
+			}
+		}
+		pm[name] = prior
+		changed = true
+	}
+	if !changed {
+		return plan, nil
+	}
+	return tftypes.NewValue(plan.Type(), pm), nil
 }
 
 // sameExceptContract reports whether plan equals state on every attribute

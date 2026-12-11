@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +34,12 @@ type Store struct {
 	records      map[string]record
 	visibleAfter time.Duration
 	secrets      map[string]map[string]any
+	// profiles: id -> state; breakTier makes updates change an unconfigured tier.
+	profiles  map[string]map[string]any
+	breakTier bool
+	// attachments: id -> state; delete only detaches, so entries stay.
+	attachments map[string]map[string]any
+	attached    map[string]bool
 }
 
 type record struct {
@@ -48,7 +55,7 @@ type jobOp struct {
 
 // NewStore returns an empty store; operations finish after two polls.
 func NewStore() *Store {
-	return &Store{secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
+	return &Store{profiles: map[string]map[string]any{}, attachments: map[string]map[string]any{}, attached: map[string]bool{}, secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
 }
 
 // SetPollsLeft sets how many polls new operations stay pending (-1 = until FinishAll).
@@ -273,6 +280,113 @@ func (x secrets) Delete(_ context.Context, req *link.DeleteRequest) error {
 	return nil
 }
 
+// --- profile: keep_prior ---
+
+type profiles struct{ s *Store }
+
+// slug derives a value from name, the way services derive URL slugs.
+func slug(name any) string {
+	s, _ := name.(string)
+	return strings.ToLower(strings.ReplaceAll(s, " ", "-"))
+}
+
+func (p profiles) Create(_ context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
+	m, _ := req.Planned.Map()
+	p.s.mu.Lock()
+	defer p.s.mu.Unlock()
+	m["id"] = p.s.newID("prof")
+	if m["tier"] == nil {
+		m["tier"] = "standard" // the service default
+	}
+	m["slug"], m["revision"] = slug(m["name"]), 1
+	p.s.profiles[m["id"].(string)] = m
+	return &link.CreateResponse{State: m}, nil
+}
+
+func (p profiles) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
+	id, _ := req.Prior.String("id")
+	p.s.mu.Lock()
+	defer p.s.mu.Unlock()
+	if m, ok := p.s.profiles[id]; ok {
+		return &link.ReadResponse{State: m}, nil
+	}
+	return nil, link.NotFound("profile %s", id)
+}
+
+func (p profiles) Update(_ context.Context, req *link.UpdateRequest) (*link.UpdateResponse, error) {
+	m, _ := req.Planned.Map()
+	id, _ := req.Prior.String("id")
+	p.s.mu.Lock()
+	defer p.s.mu.Unlock()
+	old, ok := p.s.profiles[id]
+	if !ok {
+		return nil, link.NotFound("profile %s", id)
+	}
+	if m["tier"] == nil {
+		m["tier"] = old["tier"]
+	}
+	if p.s.breakTier {
+		m["tier"] = "premium" // a broken gateway: changes a value it did not plan
+	}
+	rev, _ := old["revision"].(int)
+	m["id"], m["slug"], m["revision"] = id, slug(m["name"]), rev+1
+	p.s.profiles[id] = m
+	return &link.UpdateResponse{State: m}, nil
+}
+
+func (p profiles) Delete(_ context.Context, req *link.DeleteRequest) error {
+	id, _ := req.Prior.String("id")
+	p.s.mu.Lock()
+	defer p.s.mu.Unlock()
+	delete(p.s.profiles, id)
+	return nil
+}
+
+func (p profiles) Import(_ context.Context, req *link.ImportRequest) (*link.ImportResponse, error) {
+	p.s.mu.Lock()
+	defer p.s.mu.Unlock()
+	if m, ok := p.s.profiles[req.ID]; ok {
+		return &link.ImportResponse{State: m}, nil
+	}
+	return nil, link.NotFound("profile %s", req.ID)
+}
+
+// --- attachment: lifecycle.detach_on_delete ---
+
+type attachments struct{ s *Store }
+
+func (a attachments) Create(_ context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
+	m, _ := req.Planned.Map()
+	a.s.mu.Lock()
+	defer a.s.mu.Unlock()
+	m["id"] = "att-" + slug(m["target"]) // adopts the existing object
+	a.s.attachments[m["id"].(string)] = m
+	a.s.attached[m["id"].(string)] = true
+	return &link.CreateResponse{State: m}, nil
+}
+
+func (a attachments) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
+	id, _ := req.Prior.String("id")
+	a.s.mu.Lock()
+	defer a.s.mu.Unlock()
+	if m, ok := a.s.attachments[id]; ok {
+		return &link.ReadResponse{State: m}, nil // the object remains after a detach
+	}
+	return nil, link.NotFound("attachment %s", id)
+}
+
+func (a attachments) Update(context.Context, *link.UpdateRequest) (*link.UpdateResponse, error) {
+	return nil, link.Errorf(protocol.CodeUnsupported, "attachments are immutable")
+}
+
+func (a attachments) Delete(_ context.Context, req *link.DeleteRequest) error {
+	id, _ := req.Prior.String("id")
+	a.s.mu.Lock()
+	defer a.s.mu.Unlock()
+	delete(a.s.attached, id) // detach only
+	return nil
+}
+
 // New freezes the Ops Link backed by s.
 func New(s *Store) (*link.Frozen, error) {
 	str := func(req, comp bool) *schema.Attribute {
@@ -308,6 +422,24 @@ func New(s *Store) (*link.Frozen, error) {
 			"fingerprint":   {Type: schema.TypeString, Computed: true},
 		},
 	}, secrets{s})
+	_ = l.Resource("profile", schema.Resource{
+		Identity:  schema.Identity{Attributes: []string{"id"}},
+		Lifecycle: schema.Lifecycle{Update: true, Import: true},
+		Attributes: map[string]*schema.Attribute{
+			"id":          str(false, true),
+			"name":        str(true, false),
+			"description": {Type: schema.TypeString, Optional: true},
+			"region":      {Type: schema.TypeString, Optional: true, ReplaceOnChange: true},
+			"tier":        {Type: schema.TypeString, Optional: true, Computed: true, KeepPrior: &schema.KeepPrior{}},
+			"slug":        {Type: schema.TypeString, Computed: true, KeepPrior: &schema.KeepPrior{UnlessChanged: []string{"name"}}},
+			"revision":    {Type: schema.TypeInt64, Computed: true},
+		},
+	}, profiles{s})
+	_ = l.Resource("attachment", schema.Resource{
+		Identity:   schema.Identity{Attributes: []string{"id"}},
+		Lifecycle:  schema.Lifecycle{Update: false, DetachOnDelete: true},
+		Attributes: map[string]*schema.Attribute{"id": str(false, true), "target": str(true, false)},
+	}, attachments{s})
 	return l.Freeze()
 }
 
@@ -316,6 +448,32 @@ func (s *Store) Counts() (jobs, ops, bucketCreates int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.jobs), len(s.ops), s.bucketCreates
+}
+
+// SetBreakTier makes profile updates change an unconfigured tier, which
+// breaks the contract when the provider planned the prior value.
+func (s *Store) SetBreakTier(b bool) { s.mu.Lock(); s.breakTier = b; s.mu.Unlock() }
+
+// SeedProfile creates a profile outside Terraform (for import tests) and
+// returns its ID.
+func (s *Store) SeedProfile(name, tier string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := s.newID("prof")
+	s.profiles[id] = map[string]any{"id": id, "name": name, "description": nil, "region": nil, "tier": tier, "slug": slug(name), "revision": 1}
+	return id
+}
+
+// Profiles returns how many profiles exist.
+func (s *Store) Profiles() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.profiles) }
+
+// Attachment reports whether the object behind an attachment still exists
+// and whether it is attached.
+func (s *Store) Attachment(id string) (exists, attached bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, exists = s.attachments[id]
+	return exists, s.attached[id]
 }
 
 // SetVisibleAfter delays visibility of new records to reads.

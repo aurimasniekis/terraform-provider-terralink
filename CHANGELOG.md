@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - The contract digest no longer covers documentation ([ADR 0013](docs/architecture/adr/0013-digest-excludes-docs.md)). It is the SHA-256 of the canonical *contract form*: the document without descriptions, examples, notes, deprecation messages and Link name or support details. A documentation fix now keeps the contract. **Every digest changes once**: re-pin `digest` values and refresh `.terralink.cache` (`TERRALINK_REFRESH=all`). Implementations in other languages must apply the contract form; the canonical vectors include it.
 
+### Provider
+
+- Update plans keep the prior value of unconfigured `keep_prior` attributes, so service defaults and derived values no longer show `(known after apply)` on every change. Create and replacement plans are unchanged, and Links that don't use `keep_prior` plan exactly as before.
+
 ### Schema format
 
 - `keep_prior` (with optional `unless_changed`): update plans keep the prior value of an unconfigured computed attribute instead of showing `(known after apply)` ([ADR 0012](docs/architecture/adr/0012-prior-values-secrets-versions-detach.md)).
