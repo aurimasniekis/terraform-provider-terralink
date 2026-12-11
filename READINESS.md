@@ -1,16 +1,16 @@
 # Production readiness
 
-_Last assessed 2026-12-10, against the green CI run on `main` at `e1e8a29`._
+_Last assessed 2026-12-11._
 
 ## Verdict
 
 **Not production-ready yet.** The engineering work is complete, and everything that can be verified on one machine or in CI has been. Code, tests, documentation and release tooling are at release-candidate quality. What is missing is evidence that only exists after publishing, plus outside review:
 
-1. The first release, `v0.1.0`, is the first signed release. It comes with the Registry listing and the tagged SDK and adapter modules. The signing dry run passed on 2026-12-10, so the key and secrets work. Criteria 8 and 9 below record the evidence from before the release and are updated once the release is verified.
+1. The first release, `v0.1.0`, is the first signed release (2026-12-11). It comes with the tagged SDK and adapter modules. The signing dry run passed on 2026-12-10, so the key and secrets work. Criteria 8 and 9 below are updated once the release is verified.
 2. No independent security review has been done.
 3. No real service has run a Link in production.
 
-Item 1 is mechanical and needs the repository owner: the signing dry run is done, so the next steps are tagging `v0.1.0` and the Registry setup. Items 2 and 3 need people outside this project. Until all GA criteria below are met, TerraLink should be used for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+Item 1 is mechanical: the Registry listing is set up by the operator, and the signing dry run is already done. Items 2 and 3 need people outside this project. Until all GA criteria below are met, TerraLink should be used for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 
 ## GA criteria
 
@@ -18,7 +18,7 @@ Item 1 is mechanical and needs the repository owner: the signing dry run is done
 |---|---|---|---|
 | 1 | Every behaviour in the design's "required proofs" list has a named, passing test | ✅ Met | [PROGRESS.md](PROGRESS.md), "Verified behaviours". Key tests were mutation-checked (they fail when the protection is removed). |
 | 2 | Acceptance and e2e suites pass on the oldest supported Terraform, the first version of each gated feature, and the latest | ✅ Met | CI on `main` at `e1e8a29` (2026-12-10) passed every acceptance job: Linux on Terraform 1.6.*, 1.8.*, 1.10.*, 1.11.*, 1.12.* and 1.17.*, plus 1.17.* on macOS and Windows. Write-only ran on 1.11 and identity on 1.12, the first versions that support them. Locally, the same versions also passed on darwin/arm64. |
-| 3 | Unit tests pass on Linux, macOS and Windows with the minimum and current Go | 🟡 Partly met | CI on `main` at `e1e8a29` (2026-12-10) ran the unit tests on Linux, macOS and Windows with the toolchain named in `go.mod` at that commit (go1.27.4). `go.mod` now names go1.27.5, and the CI run on `main` after that bump (2026-12-11) uses it. The minimum supported Go (1.26.9) runs in CI on Linux only, and it passed there. On macOS, the unit tests of all five modules passed with Go 1.26.9 locally. Windows with the minimum Go is not tested, in CI or locally. |
+| 3 | Unit tests pass on Linux, macOS and Windows with the minimum and current Go | 🟡 Partly met | The unit tests run in CI on Linux, macOS and Windows with go1.27.5, the toolchain named in `go.mod`, and PR CI is green on it. The minimum supported Go (1.26.9) runs in CI on Linux only, and it passed there. On macOS, the unit tests of all five modules passed with Go 1.26.9 locally. Windows with the minimum Go is not tested, in CI or locally. |
 | 4 | Soak: sustained create, update, scale and destroy through Terraform with injected faults, with no duplicates, no drift and no leaks | ✅ Met | `TestSoak`, 20 minutes (results below). The 10-minute soak job in CI passed on `main` at `e1e8a29` (2026-12-10). |
 | 5 | Threat model, with every control tied to a test | ✅ Met | [Threat model](docs/architecture/threat-model.md) |
 | 6 | No known reachable vulnerabilities | ✅ Met | `govulncheck` was clean on all five modules with Go 1.27.4 (local run, 2026-12-10). The toolchain was then raised to Go 1.27.5 to pick up standard-library vulnerability fixes. The security workflow, which runs `govulncheck` on every push and pull request to `main`, passed on `e1e8a29` (2026-12-10, Go 1.27.4) and again after the bump, on `8a7e0ae` and `413b74c` (2026-12-11, Go 1.27.5). The weekly scheduled scan is configured. Open Dependabot alerts are for the docs site's dev-server dependencies (vite and esbuild). They are outside `govulncheck`'s scope, which covers the Go modules, and are being bumped separately. |

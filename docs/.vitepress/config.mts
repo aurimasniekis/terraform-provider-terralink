@@ -207,7 +207,7 @@ export default defineConfig({
     editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
     search: { provider: 'local' },
     footer: {
-      message: 'Released under the MPL-2.0 License. Pre-release software: see the project status.',
+      message: 'Released under the MPL-2.0 License. Early 0.x release for evaluation and pilots: see the project status.',
       copyright: 'Copyright © 2026 Aurimas Niekis',
     },
   },

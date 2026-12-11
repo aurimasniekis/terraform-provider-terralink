@@ -111,4 +111,4 @@ These are run once per CI build (`-benchtime 1x`) so they keep compiling. CI doe
 - Windows behaviour (file locking, atomic rename) is covered only by the CI acceptance job, which fails CI when it breaks. It has not been checked by hand on Windows.
 - A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
 - Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
-- The provider address is `aurimasniekis/terralink`. The GPG key and its secrets are configured, and the signing dry run passed on 2026-12-10. A real signed release has not happened yet.
+- The provider address is `aurimasniekis/terralink`. The GPG key and its secrets are configured, and the signing dry run passed on 2026-12-10. v0.1.0 is the first signed release (2026-12-11).
