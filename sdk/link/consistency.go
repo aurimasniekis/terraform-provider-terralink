@@ -77,7 +77,18 @@ func (w *walker) attr(a *schema.Attribute, sens bool, ptr string, p, r any) *mis
 	if w.nullComputedIsOutput && p == nil && a.Computed {
 		return nil
 	}
-	return w.val(a, a.Spec(), sens || a.Sensitive, ptr, p, r)
+	m := w.val(a, a.Spec(), sens || a.Sensitive, ptr, p, r)
+	if m != nil && a.Sensitive {
+		// Map keys and set positions under a sensitive attribute can be
+		// secrets themselves: report at the attribute. The outermost
+		// sensitive attribute sets this last as the result unwinds.
+		if m.Pointer != ptr {
+			// Below the attribute: even null-vs-value would reveal a key.
+			m.Planned, m.Returned = sensitivePlaceholder, sensitivePlaceholder
+		}
+		m.Pointer = ptr
+	}
+	return m
 }
 
 // attrs walks the attributes of a nested object.

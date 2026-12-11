@@ -35,8 +35,8 @@ jobs:
         run: |
           go vet ./...
           cd sdk && go vet ./...
-      - name: root module builds against the tagged SDK
-        # The workspace (go.work) hides a provider change that needs an untagged SDK change.
+      - name: root module builds outside the workspace
+        # Checks the replace/require state of the root go.mod: the workspace (go.work) would hide a broken one.
         env:
           GOWORK: "off"
         run: |

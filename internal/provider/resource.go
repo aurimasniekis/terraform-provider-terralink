@@ -435,7 +435,7 @@ func (r *linkResource) decodeState(raw json.RawMessage, contract tftypes.Value, 
 			var inc *inconsistency
 			if errors.As(err, &inc) {
 				detail = fmt.Sprintf("After %s of %s, the gateway changed a planned value at %s: %s.\n\nLinks must store configured values exactly as given (reject invalid input instead of normalizing it). This is a bug in the Link gateway.\n\nError code: contract_violation",
-					op, r.rt.typeName, inc.Pointer, inc.describe(r.rt.def.Attributes))
+					op, r.rt.typeName, inc.safePointer(r.rt.def.Attributes), inc.describe(r.rt.def.Attributes))
 				if p, ok := pointerToPath(path.Empty(), r.rt.def.Attributes, inc.Pointer); ok {
 					diags.AddAttributeError(p, summary, detail)
 					return tftypes.Value{}, false
@@ -625,7 +625,8 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 // pointer under a sensitive or write-only attribute, or a rendered
 // collection under an attribute that holds sensitive fields, is replaced.
 func redactViolationDetail(attrs map[string]*schema.Attribute, ptr, detail string) string {
-	if _, _, redact := walkPointer(path.Empty(), attrs, ptr); redact {
+	w := walkPointerFull(path.Empty(), attrs, ptr)
+	if w.redact || (w.early && w.reached != nil && holdsSensitive(w.reached)) {
 		return "planned " + sensitivePlaceholder + ", returned " + sensitivePlaceholder
 	}
 	if strings.ContainsAny(detail, "{[") {
@@ -672,23 +673,51 @@ func pointerToPath(base path.Path, attrs map[string]*schema.Attribute, ptr strin
 // the way is sensitive or write-only, so values at the pointer must not be
 // printed.
 func walkPointer(base path.Path, attrs map[string]*schema.Attribute, ptr string) (path.Path, bool, bool) {
+	w := walkPointerFull(base, attrs, ptr)
+	return w.path, w.ok, w.redact
+}
+
+// pointerWalk is the result of walkPointerFull.
+type pointerWalk struct {
+	path   path.Path
+	ok     bool
+	redact bool
+	// safe is the pointer cut at the first sensitive or write-only
+	// attribute: segments below it (map keys, set positions) can be secrets
+	// themselves, so only this prefix may be printed.
+	safe string
+	// early reports that segments of the pointer were left unresolved, and
+	// reached is the attribute the walk stopped at (nil if none).
+	early   bool
+	reached *schema.Attribute
+}
+
+// walkPointerFull resolves ptr against attrs. Once the walk is under a
+// sensitive or write-only attribute it stops adding segments: the path and
+// the safe pointer end at that attribute.
+func walkPointerFull(base path.Path, attrs map[string]*schema.Attribute, ptr string) pointerWalk {
 	if ptr == "" || ptr == "/" {
-		return base, false, false
+		return pointerWalk{path: base, safe: ptr}
 	}
 	unescape := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~") }
 	parts := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
 	name := unescape(parts[0])
 	if name == "" {
-		return base, false, false
+		return pointerWalk{path: base, safe: ptr}
 	}
 	p := path.Root(name)
 	a := attrs[name]
 	if a == nil {
-		return p, true, false
+		return pointerWalk{path: p, ok: true, safe: ptr}
 	}
-	redact := a.Sensitive || a.WriteOnly
+	if a.Sensitive || a.WriteOnly {
+		return pointerWalk{path: p, ok: true, redact: true, safe: "/" + parts[0], early: len(parts) > 1, reached: a}
+	}
 	cur := pointerCursor{a: a, t: a.Spec()}
-	for _, raw := range parts[1:] {
+	stop := func(i int) pointerWalk {
+		return pointerWalk{path: p, ok: true, safe: ptr, early: true, reached: cur.a}
+	}
+	for i, raw := range parts[1:] {
 		seg := unescape(raw)
 		var child *schema.Attribute
 		var next pointerCursor
@@ -696,20 +725,20 @@ func walkPointer(base path.Path, attrs map[string]*schema.Attribute, ptr string)
 		case cur.fields != nil:
 			child = cur.fields[seg]
 			if child == nil {
-				return p, true, redact
+				return stop(i)
 			}
 			p = p.AtName(seg)
 			next = pointerCursor{a: child, t: child.Spec()}
 		case cur.t == nil:
-			return p, true, redact
+			return stop(i)
 		default:
 			switch cur.t.Type {
 			case schema.TypeList:
-				i, err := strconv.Atoi(seg)
+				idx, err := strconv.Atoi(seg)
 				if err != nil {
-					return p, true, redact
+					return stop(i)
 				}
-				p = p.AtListIndex(i)
+				p = p.AtListIndex(idx)
 				next = elementCursor(cur)
 			case schema.TypeMap:
 				p = p.AtMapKey(seg)
@@ -718,26 +747,26 @@ func walkPointer(base path.Path, attrs map[string]*schema.Attribute, ptr string)
 				if cur.a != nil && cur.a.Type == schema.TypeNested {
 					child = cur.a.Attributes[seg]
 					if child == nil {
-						return p, true, redact
+						return stop(i)
 					}
 					next = pointerCursor{a: child, t: child.Spec()}
 				} else if ft := cur.t.Fields[seg]; ft != nil {
 					next = pointerCursor{t: ft}
 				} else {
-					return p, true, redact
+					return stop(i)
 				}
 				p = p.AtName(seg)
 			default:
 				// Sets and scalars: attach to what has been resolved.
-				return p, true, redact
+				return stop(i)
 			}
 		}
 		if next.a != nil && (next.a.Sensitive || next.a.WriteOnly) {
-			redact = true
+			return pointerWalk{path: p, ok: true, redact: true, safe: "/" + strings.Join(parts[:i+2], "/"), early: i+2 < len(parts), reached: next.a}
 		}
 		cur = next
 	}
-	return p, true, redact
+	return pointerWalk{path: p, ok: true, safe: ptr}
 }
 
 // elementCursor is the cursor for an element of the collection at cur.

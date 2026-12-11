@@ -87,7 +87,7 @@ func (d *linkDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		var inc *inconsistency
 		if errors.As(err, &inc) {
 			detail = fmt.Sprintf("Reading %s, the gateway changed a configured value at %s: %s. This is a bug in the Link gateway.\n\nError code: contract_violation",
-				d.dt.typeName, inc.Pointer, inc.describe(d.dt.def.Attributes))
+				d.dt.typeName, inc.safePointer(d.dt.def.Attributes), inc.describe(d.dt.def.Attributes))
 			if p, ok := pointerToPath(path.Empty(), d.dt.def.Attributes, inc.Pointer); ok {
 				resp.Diagnostics.AddAttributeError(p, summary, detail)
 				return

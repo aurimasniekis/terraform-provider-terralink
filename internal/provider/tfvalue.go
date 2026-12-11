@@ -368,6 +368,12 @@ func (e *inconsistency) describe(attrs map[string]*schema.Attribute) string {
 	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, redact, attrs, e.Pointer), displayValue(e.Returned, redact, attrs, e.Pointer))
 }
 
+// safePointer is the pointer cut at the first sensitive or write-only
+// attribute, so map keys below it are never printed.
+func (e *inconsistency) safePointer(attrs map[string]*schema.Attribute) string {
+	return walkPointerFull(path.Empty(), attrs, e.Pointer).safe
+}
+
 func displayValue(v tftypes.Value, redact bool, attrs map[string]*schema.Attribute, ptr string) string {
 	switch {
 	case !v.IsKnown():

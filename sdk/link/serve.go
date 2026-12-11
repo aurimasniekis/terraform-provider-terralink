@@ -193,7 +193,7 @@ func (f *Frozen) ServeDataSource(ctx context.Context, typeID string, req *protoc
 		return nil, handlerError(herr)
 	}
 	if resp == nil {
-		return nil, Errorf(protocol.CodeInternal, "data source handler returned no response")
+		return nil, Errorf(protocol.CodeContractViolation, "data source handler returned no response")
 	}
 	raw, err := encodeState(dt.def.Attributes, resp.State, false)
 	if err != nil {

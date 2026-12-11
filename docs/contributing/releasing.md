@@ -64,7 +64,7 @@ GOWORK=off GOFLAGS=-mod=mod go list -m github.com/aurimasniekis/terraform-provid
 
 Open a pull request that, in the root module and in each adapter module (`sdk/adapters/fasthttp`, `sdk/adapters/fiber`, `sdk/adapters/examples`):
 
-- removes the `replace` directive for the SDK,
+- removes the `replace` directive for the SDK (in the root module this is the dev-cycle `replace … => ./sdk` that keeps `GOWORK=off` builds working between releases),
 - requires `github.com/aurimasniekis/terraform-provider-terralink/sdk vX.Y.Z`,
 - runs `GOWORK=off go mod tidy`.
 

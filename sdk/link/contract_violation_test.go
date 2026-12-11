@@ -46,6 +46,7 @@ func violationFixture(t *testing.T, rewrite func(map[string]any)) (*link.Frozen,
 			"secret": {Type: schema.TypeString, Optional: true, Sensitive: true},
 			"wo":     {Type: schema.TypeString, Optional: true, WriteOnly: true},
 			"tags":   {Type: schema.TypeMap, Element: str, Optional: true},
+			"smap":   {Type: schema.TypeMap, Element: str, Optional: true, Sensitive: true},
 			"list":   {Type: schema.TypeList, Element: str, Optional: true},
 			"rules": {Type: schema.TypeNested, Nesting: schema.NestingList, Optional: true, Attributes: map[string]*schema.Attribute{
 				"name":     {Type: schema.TypeString, Required: true},
@@ -82,7 +83,7 @@ func asViolation(t *testing.T, err error) *link.Error {
 	return le
 }
 
-const basePlan = `{"n":"a","secret":null,"wo":null,"tags":null,"list":null,"rules":[{"name":"r0","priority":null,"token":null},{"name":"r1","priority":"low","token":null}]}`
+const basePlan = `{"n":"a","secret":null,"wo":null,"tags":null,"smap":null,"list":null,"rules":[{"name":"r0","priority":null,"token":null},{"name":"r1","priority":"low","token":null}]}`
 
 func TestNestedMismatchReportsPointerAndValues(t *testing.T) {
 	f, c := violationFixture(t, func(m map[string]any) {
@@ -163,6 +164,25 @@ func TestSensitiveAndWriteOnlyValuesAreNeverPrinted(t *testing.T) {
 	le = asViolation(t, serveCreate(f, c, plan))
 	if le.Path != "/rules/1/token" || le.Detail != "planned null, returned (sensitive value)" || strings.Contains(le.Error(), canary) {
 		t.Errorf("path %q detail %q", le.Path, le.Detail)
+	}
+}
+
+// A map key under a sensitive attribute can be a secret: the violation is
+// reported at the attribute, never at the key.
+func TestSensitiveMapKeysNeverReachThePointer(t *testing.T) {
+	const canary = "canary-key-9f3a"
+	for name, c := range map[string]struct{ planned, returned map[string]any }{
+		"key added":   {map[string]any{"a": "1"}, map[string]any{"a": "1", canary: "2"}},
+		"key dropped": {map[string]any{"a": "1", canary: "2"}, map[string]any{"a": "1"}},
+		"value":       {map[string]any{canary: "1"}, map[string]any{canary: "2"}},
+	} {
+		f, cn := violationFixture(t, func(m map[string]any) { m["smap"] = c.returned })
+		pj, _ := json.Marshal(c.planned)
+		plan := strings.Replace(basePlan, `"smap":null`, `"smap":`+string(pj), 1)
+		le := asViolation(t, serveCreate(f, cn, plan))
+		if le.Path != "/smap" || le.Detail != "planned (sensitive value), returned (sensitive value)" || strings.Contains(le.Error(), canary) {
+			t.Errorf("%s: path %q detail %q", name, le.Path, le.Detail)
+		}
 	}
 }
 
