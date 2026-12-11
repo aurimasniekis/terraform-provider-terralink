@@ -19,7 +19,7 @@ terralink {           # optional block
 
 link "foo" {
   source  = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest  = "sha256:243c2fdb193ed3fad119790abcdceb8465379476aa7342ca21b8ab026790eb1b"
+  digest  = "sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4"
   headers = { Authorization = "Bearer ${env("FOO_SCHEMA_TOKEN")}" }
   timeout = "10s"
   tls {

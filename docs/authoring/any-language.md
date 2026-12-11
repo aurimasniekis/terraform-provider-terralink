@@ -15,7 +15,7 @@ The Go SDK is a convenience, not a requirement. Protocol v1 is plain HTTP and JS
 ## What you need to build
 
 1. **A definition document** that describes your resources. Write it by hand, generate it from your own models, or produce it with any tool. It must validate against the [schema format](./schema.md). Check it with `terralink validate`.
-2. **The contract digest.** This is SHA-256 over the document's [canonical form](../reference/canonical-json.md). Compute it at startup and check it against the [test vectors](/schemas/canonical-vectors.json).
+2. **The contract digest.** This is SHA-256 over the canonical form of the document without its documentation (the [contract form](../reference/canonical-json.md#contract-form)). Compute it at startup and check it against the [test vectors](/schemas/canonical-vectors.json).
 3. **The endpoints**, mounted wherever you like:
 
 | Endpoint | Required? |

@@ -23,7 +23,7 @@ FOO_API_TOKEN=dev-token python3 examples/python-link/gateway.py --addr 127.0.0.1
 It prints the contract it serves and the address, for example:
 
 ```text
-serving foo 1.0.0 (sha256:243c2fdb193ed3fad119790abcdceb8465379476aa7342ca21b8ab026790eb1b) on http://127.0.0.1:8080
+serving foo 1.0.0 (sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4) on http://127.0.0.1:8080
 ```
 
 | Setting | Meaning |

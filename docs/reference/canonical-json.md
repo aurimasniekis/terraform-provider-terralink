@@ -35,7 +35,7 @@ The digest covers the contract, not its documentation ([ADR 0013](../architectur
 
 | Location | Removed members |
 |---|---|
-| `link` | `name`, `summary`, `description_md`, `homepage`, `support`, `auth_notes_md`, `runtime_hint` |
+| `link` | `name`, `summary`, `description_md` |
 | `resources.<type>` and `data_sources.<type>` | `docs`, `deprecation` |
 | `resources.<type>.identity` | `import_id_description` |
 | `resources.<type>.removed` | `message`, `since` |

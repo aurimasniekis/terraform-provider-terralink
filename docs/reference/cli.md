@@ -26,8 +26,8 @@ terralink validate foo.schema.json platform.schema.json
 ```
 
 ```text
-foo.schema.json: ok: foo 1.0.0 (1 resources, 1 data sources) sha256:243c2fdb193ed3fad119790abcdceb8465379476aa7342ca21b8ab026790eb1b
-platform.schema.json: ok: platform 1.0.0 (1 resources, 1 data sources) sha256:3f2c9d535eb6971fab4ffbaf1a9443b69d36dfe9961ee18ee1eff1461167a12d
+foo.schema.json: ok: foo 1.0.0 (1 resources, 1 data sources) sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4
+platform.schema.json: ok: platform 1.0.0 (1 resources, 1 data sources) sha256:9fe6e679f69ec227a7b5950dec09bc713cc7a77f5f0331df3e7883c83013bd15
 ```
 
 Problems are listed one per line, with their JSON path. These include:

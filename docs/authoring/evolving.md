@@ -4,7 +4,7 @@ Users run your Link through a pinned contract, recorded in their `.terralink.cac
 
 ## Versions and contracts
 
-- The contract is the digest of the canonical definition **without its documentation** ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)). Any change to types, attributes, flags, validators, defaults, identity, lifecycle, migrations or `link.version` produces a new contract. A documentation-only change (descriptions, examples, notes, deprecation messages, Link name and support details) keeps the digest.
+- The contract is the digest of the canonical definition **without its documentation** ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)). Any change to types, attributes, flags, validators, defaults, identity, lifecycle, migrations or `link.version` produces a new contract. A documentation-only change (descriptions, examples, deprecation messages, the Link name, summary and long description) keeps the digest.
 - Documentation-only changes need no new version and no second contract: deploy them, and pinned projects pick up the new text when their `.terralink.cache` entry is refreshed (`TERRALINK_REFRESH`). The committed cache file shows the text change in review.
 - `link.version` names the contract. Use semantic versioning:
   - minor for compatible additions;

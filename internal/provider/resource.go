@@ -124,6 +124,11 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 			r.rt.def.Removed.Message+"\n\nExisting instances can only be destroyed (remove the resource block) or forgotten with terraform state rm / a removed block.")
 		return
 	}
+	if r.rt.def.Lifecycle.DetachOnDelete && !req.State.Raw.IsNull() && r.replaces(req.Plan.Raw, req.State.Raw) {
+		resp.Diagnostics.AddWarning(fmt.Sprintf("Replacing %s only detaches the old object", r.rt.typeName),
+			fmt.Sprintf("%s declares that deleting a %s removes only Terraform's management of it. Replacing it detaches the old object, which remains in %s, and then creates a new one.",
+				r.rt.link.Name(), r.rt.typeName, r.rt.link.Name()))
+	}
 	plan := req.Plan.Raw
 	if !req.State.Raw.IsNull() && len(r.rt.keepPrior) > 0 {
 		var err error
@@ -146,6 +151,34 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 		return
 	}
 	resp.Plan.Raw = newPlan
+}
+
+// replaces reports whether the plan changes an attribute that forces
+// replacement: any configurable attribute when the type has no update, else
+// those declared replace_on_change, nested ones included.
+func (r *linkResource) replaces(plan, state tftypes.Value) bool {
+	var pm, sm map[string]tftypes.Value
+	if plan.As(&pm) != nil || state.As(&sm) != nil {
+		return false
+	}
+	var forces func(a *schema.Attribute, forceAll bool) bool
+	forces = func(a *schema.Attribute, forceAll bool) bool {
+		if a.ReplaceOnChange || (forceAll && (a.Required || a.Optional)) {
+			return true
+		}
+		for _, n := range a.Attributes {
+			if forces(n, forceAll) {
+				return true
+			}
+		}
+		return false
+	}
+	for name, a := range r.rt.def.Attributes {
+		if forces(a, !r.rt.def.Lifecycle.Update) && !pm[name].Equal(sm[name]) {
+			return true
+		}
+	}
+	return false
 }
 
 // keepPrior applies keep_prior to an update plan (ADR 0012). In dependency

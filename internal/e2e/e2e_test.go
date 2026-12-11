@@ -369,6 +369,22 @@ resource "tl_ops_profile" "p" {
 	if strings.Contains(out, "Destroying tl_ops_profile") {
 		t.Fatalf("warning shown for a type that deletes:\n%s", out)
 	}
+	// A plan that replaces the attachment warns too: the old object stays.
+	mainTF := filepath.Join(w.dir, "main.tf")
+	src, err := os.ReadFile(mainTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(mainTF, []byte(strings.Replace(string(src), `target = "shared"`, `target = "other"`, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out = strings.Join(strings.Fields(strings.ReplaceAll(w.mustRun(nil, "plan", "-no-color", "-input=false"), "│", " ")), " ") // warning boxes wrap lines
+	if !strings.Contains(out, "Replacing tl_ops_attachment only detaches the old object") || !strings.Contains(out, "which remains in Ops Link") {
+		t.Fatalf("replacement plan lacks the detach warning:\n%s", out)
+	}
+	if strings.Contains(out, "Replacing tl_ops_profile") {
+		t.Fatalf("warning shown for a type that deletes:\n%s", out)
+	}
 	w.mustRun(nil, "destroy", "-auto-approve", "-input=false")
 	if exists, attached := store.Attachment("att-shared"); !exists || attached {
 		t.Fatalf("after destroy: exists=%v attached=%v", exists, attached)

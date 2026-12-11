@@ -9,9 +9,7 @@ func TestDigestIgnoresDocumentation(t *testing.T) {
 
 	d := diffDoc()
 	d.Link.Name = "Renamed"
-	d.Link.Summary, d.Link.DescriptionMD, d.Link.Homepage = "s", "md", "https://example.com"
-	d.Link.Support = &Support{URL: "https://example.com/help", Contact: "help@example.com"}
-	d.Link.AuthNotesMD, d.Link.RuntimeHint = "auth", "https://api.example.com"
+	d.Link.Summary, d.Link.DescriptionMD = "s", "md"
 	w := d.Resources["widget"]
 	w.Docs = Docs{Summary: "s", DescriptionMD: "md", Category: "c", Examples: []Example{{HCL: "x"}}, Notes: []Note{{Kind: "note", MD: "n"}}, SeeAlso: []string{"https://example.com"}}
 	w.Deprecation = &Deprecation{Message: "m", Since: "1.0.0"}
@@ -28,11 +26,16 @@ func TestDigestIgnoresDocumentation(t *testing.T) {
 	}
 
 	for name, mutate := range map[string]func(*Document){
-		"version":   func(d *Document) { d.Link.Version = "9.9.9" },
-		"flag":      func(d *Document) { d.Resources["widget"].Attributes["tags"].Sensitive = false },
-		"validator": func(d *Document) { d.Resources["widget"].Attributes["size"].Validators.Max = i64p(11) },
-		"lifecycle": func(d *Document) { d.Resources["widget"].Lifecycle.Async = true },
-		"removed":   func(d *Document) { d.Resources["widget"].Removed = &Removed{Message: "gone"} },
+		"version": func(d *Document) { d.Link.Version = "9.9.9" },
+		// These steer which endpoint and credential flow users configure.
+		"homepage":     func(d *Document) { d.Link.Homepage = "https://example.com" },
+		"support":      func(d *Document) { d.Link.Support = &Support{URL: "https://example.com/help"} },
+		"auth notes":   func(d *Document) { d.Link.AuthNotesMD = "auth" },
+		"runtime hint": func(d *Document) { d.Link.RuntimeHint = "https://api.example.com" },
+		"flag":         func(d *Document) { d.Resources["widget"].Attributes["tags"].Sensitive = false },
+		"validator":    func(d *Document) { d.Resources["widget"].Attributes["size"].Validators.Max = i64p(11) },
+		"lifecycle":    func(d *Document) { d.Resources["widget"].Lifecycle.Async = true },
+		"removed":      func(d *Document) { d.Resources["widget"].Removed = &Removed{Message: "gone"} },
 	} {
 		d := diffDoc()
 		mutate(d)

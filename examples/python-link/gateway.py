@@ -110,7 +110,7 @@ def canonical(v):
     return json.dumps(v, ensure_ascii=False)  # str, int, True/False/None
 
 
-LINK_DOCS = ("name", "summary", "description_md", "homepage", "support", "auth_notes_md", "runtime_hint")
+LINK_DOCS = ("name", "summary", "description_md")
 TYPE_DOCS = ("docs", "deprecation")
 ATTRIBUTE_DOCS = ("description", "description_md", "example", "deprecation")
 

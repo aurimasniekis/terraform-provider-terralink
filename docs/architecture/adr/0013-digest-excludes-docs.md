@@ -28,7 +28,7 @@ digest = "sha256:" + lowercase_hex( SHA-256( canonical_bytes( contract_form(docu
 
 | Location | Removed members |
 |---|---|
-| `link` | `name`, `summary`, `description_md`, `homepage`, `support`, `auth_notes_md`, `runtime_hint` |
+| `link` | `name`, `summary`, `description_md` |
 | `resources.<type>` and `data_sources.<type>` | `docs`, `deprecation` |
 | `resources.<type>.identity` | `import_id_description` |
 | `resources.<type>.removed` | `message`, `since` |
@@ -36,6 +36,8 @@ digest = "sha256:" + lowercase_hex( SHA-256( canonical_bytes( contract_form(docu
 | every attribute's `validators` | `one_of_docs` |
 
 The rule is positional: an attribute *named* `description` is kept, only the member `description` of an attribute object is removed. Empty objects left behind (for example `removed: {}`) stay, so the presence of a tombstone still counts. `link.id`, `link.version`, `protocol`, types, flags, validators, defaults, identity, lifecycle, migrations and the presence of `removed` are all part of the contract.
+
+`link.homepage`, `link.support`, `link.auth_notes_md` and `link.runtime_hint` stay in the contract even though they are prose or links. They steer which endpoint a user configures and which credential flow they follow, so a source that could change them under a pin could redirect users to a hostile endpoint or credential flow. A change to them is a new contract, and users review it. Only text that cannot steer a user's configuration (`name`, `summary`, `description_md`, and the per-type and per-attribute documentation) is excluded.
 
 `link.version` stays in the contract: it names the contract, and a docs-only change does not need a new version. `terralink diff` stops asking for a version bump when only documentation changed.
 
@@ -49,6 +51,6 @@ The rule is positional: an attribute *named* `description` is kept, only the mem
 
 - A documentation-only change keeps the digest. Gateways deploy it without serving a second contract; pinned projects keep working and receive the new text when their cache entry is refreshed (`TERRALINK_REFRESH`), or immediately for file sources.
 - Every v0.1.0 digest changes once, including the published examples and pins in the docs. The canonical vectors keep their inputs and canonical forms; vectors whose input has documentation members gain a `contract` field with the canonical contract form, and their digest is over that form. Implementations in other languages must implement `contract_form` (the Python example does).
-- A digest pin no longer guarantees documentation text. A source that serves a pinned definition can change descriptions, examples and deprecation messages without breaking the pin. These texts cannot change what Terraform plans or what the gateway does. They are visible in the committed `.terralink.cache` and in `terralink diff`; the threat model records the change.
+- A digest pin no longer guarantees documentation text. A source that serves a pinned definition can change descriptions, examples and deprecation messages without breaking the pin. These texts cannot change what Terraform plans or what the gateway does, and the link members that guide configuration (`runtime_hint`, `auth_notes_md`, `homepage`, `support`) are not among them. They are visible in the committed `.terralink.cache` and in `terralink diff`; the threat model records the change.
 - Two documents with the same digest can differ in documentation. The cache stores the document it fetched, a gateway serves one document per digest, and registering two definitions with the same digest in one gateway is still an error.
 - "The digest algorithm never changes within v1" holds from this release on.

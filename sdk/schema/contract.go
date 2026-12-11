@@ -4,7 +4,7 @@ package schema
 // removed by position, so an attribute named "description" is kept and only
 // the member "description" of an attribute object is removed.
 var (
-	linkDocMembers      = []string{"name", "summary", "description_md", "homepage", "support", "auth_notes_md", "runtime_hint"}
+	linkDocMembers      = []string{"name", "summary", "description_md"}
 	typeDocMembers      = []string{"docs", "deprecation"}
 	attributeDocMembers = []string{"description", "description_md", "example", "deprecation"}
 	removedDocMembers   = []string{"message", "since"}
