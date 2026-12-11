@@ -16,7 +16,10 @@ project_name: terraform-provider-terralink
 # ignore_tags is a glob for the nearest-tag lookup (git describe --exclude) but
 # an exact match for tags pointing at HEAD; there, tag_sort puts v* tags before
 # sdk/* ones (v > s). The release workflow also pins the tag it was started by
-# (GORELEASER_CURRENT_TAG).
+# (GORELEASER_CURRENT_TAG). Snapshot builds, which no tag starts, set
+# GORELEASER_CURRENT_TAG to the nearest v* tag too (see "Checking a release
+# locally" in docs/contributing/releasing.md); otherwise an sdk/* tag on HEAD
+# is taken as the current tag.
 git:
   tag_sort: -version:refname
   ignore_tags:
