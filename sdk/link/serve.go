@@ -65,7 +65,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "create handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "create handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpRead:
@@ -74,7 +74,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return nil, handlerError(herr)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "read handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "read handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpUpdate:
@@ -86,7 +86,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "update handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "update handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpDelete:
@@ -118,7 +118,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "poll handler returned no response for a finished %s", req.Operation)
+			return nil, Errorf(protocol.CodeContractViolation, "poll handler returned no response for a finished %s", req.Operation)
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpLookup:
@@ -130,7 +130,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return nil, handlerError(herr)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "find handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "find handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpImport:
@@ -145,7 +145,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return nil, handlerError(herr)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "import handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "import handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	default:
@@ -394,7 +394,7 @@ func checkValueMode(a *schema.Attribute, t *schema.TypeSpec, v any, p string, st
 			return fmt.Errorf("%s: expected integer, got %T", p, v)
 		}
 		if _, err := n.Int64(); err != nil {
-			return fmt.Errorf("%s: %s is not a 64-bit integer", p, n)
+			return fmt.Errorf("%s: not a 64-bit integer", p)
 		}
 	case schema.TypeNumber:
 		n, ok := v.(json.Number)
@@ -402,7 +402,7 @@ func checkValueMode(a *schema.Attribute, t *schema.TypeSpec, v any, p string, st
 			return fmt.Errorf("%s: expected number, got %T", p, v)
 		}
 		if _, ok := new(big.Float).SetString(string(n)); !ok {
-			return fmt.Errorf("%s: invalid number %s", p, n)
+			return fmt.Errorf("%s: invalid number", p)
 		}
 	case schema.TypeList, schema.TypeSet:
 		arr, ok := v.([]any)
@@ -620,10 +620,10 @@ func pendingOr(rt *resourceType, typeID string, herr error, planned value.Object
 		return nil, handlerError(herr)
 	}
 	if rt.poller == nil || !rt.def.Lifecycle.Async {
-		return nil, Errorf(protocol.CodeInternal, "handler for %q returned a pending operation, but the resource does not declare lifecycle.async", typeID)
+		return nil, Errorf(protocol.CodeContractViolation, "handler for %q returned a pending operation, but the resource does not declare lifecycle.async", typeID)
 	}
 	if p.ID == "" {
-		return nil, Errorf(protocol.CodeInternal, "handler for %q returned a pending operation without an id", typeID)
+		return nil, Errorf(protocol.CodeContractViolation, "handler for %q returned a pending operation without an id", typeID)
 	}
 	resp := &protocol.ResourceResponse{Operation: &protocol.Operation{ID: p.ID, Message: p.Message}}
 	if p.PollAfter > 0 {

@@ -598,6 +598,9 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 	}
 	for _, d := range ce.Diagnostics {
 		detail := d.Detail
+		if d.Code == protocol.CodeContractViolation {
+			detail = redactViolationDetail(attrs, d.Path, detail)
+		}
 		if d.Code != "" {
 			detail = strings.TrimSpace(detail + "\n\nError code: " + d.Code)
 		}
@@ -615,6 +618,35 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 			diags.AddError(s, detail)
 		}
 	}
+}
+
+// redactViolationDetail makes sure a contract_violation detail received from
+// a gateway cannot print sensitive values, whatever that gateway is: a
+// pointer under a sensitive or write-only attribute, or a rendered
+// collection under an attribute that holds sensitive fields, is replaced.
+func redactViolationDetail(attrs map[string]*schema.Attribute, ptr, detail string) string {
+	if _, _, redact := walkPointer(path.Empty(), attrs, ptr); redact {
+		return "planned " + sensitivePlaceholder + ", returned " + sensitivePlaceholder
+	}
+	if strings.ContainsAny(detail, "{[") {
+		top := strings.SplitN(strings.TrimPrefix(ptr, "/"), "/", 2)[0]
+		if a := attrs[top]; ptr == "" || a == nil || holdsSensitive(a) {
+			return "planned and returned values are not shown: they may contain sensitive data"
+		}
+	}
+	return detail
+}
+
+func holdsSensitive(a *schema.Attribute) bool {
+	if a.Sensitive || a.WriteOnly {
+		return true
+	}
+	for _, c := range a.Attributes {
+		if c != nil && holdsSensitive(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // pointerCursor is a position while resolving a JSON Pointer against a

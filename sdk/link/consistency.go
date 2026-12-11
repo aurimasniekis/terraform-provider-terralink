@@ -82,10 +82,11 @@ func (w *walker) attr(a *schema.Attribute, sens bool, ptr string, p, r any) *mis
 
 // attrs walks the attributes of a nested object.
 func (w *walker) attrs(attrs map[string]*schema.Attribute, sens bool, ptr string, p, r any) *mismatch {
+	rd := func(v any) any { return redactObject(attrs, v) }
 	pm, ok1 := p.(map[string]any)
 	rm, ok2 := r.(map[string]any)
 	if !ok1 || !ok2 {
-		return w.differ(sens, ptr, p, r)
+		return w.differ(sens, ptr, p, r, rd)
 	}
 	for _, name := range sortedKeys(attrs) {
 		if m := w.attr(attrs[name], sens, ptr+"/"+escapePointer(name), pm[name], rm[name]); m != nil {
@@ -98,11 +99,15 @@ func (w *walker) attrs(attrs map[string]*schema.Attribute, sens bool, ptr string
 // elem walks one element of a collection of a, which may hold nested
 // attributes.
 func (w *walker) elem(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr string, p, r any) *mismatch {
+	rd := func(v any) any { return v }
+	if a != nil && a.Type == schema.TypeNested {
+		rd = func(v any) any { return redactObject(a.Attributes, v) }
+	}
 	if p == nil || r == nil {
 		if p == nil && r == nil || w.planned.IsUnknown(ptr) {
 			return nil
 		}
-		return w.differ(sens, ptr, p, r)
+		return w.differ(sens, ptr, p, r, rd)
 	}
 	if a != nil && a.Type == schema.TypeNested {
 		return w.attrs(a.Attributes, sens, ptr, p, r)
@@ -111,6 +116,10 @@ func (w *walker) elem(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr st
 }
 
 func (w *walker) val(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr string, p, r any) *mismatch {
+	rd := func(v any) any { return v }
+	if a != nil {
+		rd = func(v any) any { return redactAttr(a, v) }
+	}
 	if w.planned.IsUnknown(ptr) {
 		return nil
 	}
@@ -118,14 +127,14 @@ func (w *walker) val(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr str
 		if p == nil && r == nil {
 			return nil
 		}
-		return w.differ(sens, ptr, p, r)
+		return w.differ(sens, ptr, p, r, rd)
 	}
 	switch t.Type {
 	case schema.TypeList:
 		pa, ok1 := p.([]any)
 		ra, ok2 := r.([]any)
 		if !ok1 || !ok2 || len(pa) != len(ra) {
-			return w.differ(sens, ptr, p, r)
+			return w.differ(sens, ptr, p, r, rd)
 		}
 		for i := range pa {
 			if m := w.elem(a, t.Element, sens, fmt.Sprintf("%s/%d", ptr, i), pa[i], ra[i]); m != nil {
@@ -137,12 +146,12 @@ func (w *walker) val(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr str
 		if hasUnknownBelow(w.planned, ptr) || equalValues(t, p, r) {
 			return nil
 		}
-		return w.differ(sens, ptr, p, r)
+		return w.differ(sens, ptr, p, r, rd)
 	case schema.TypeMap:
 		pm, ok1 := p.(map[string]any)
 		rm, ok2 := r.(map[string]any)
 		if !ok1 || !ok2 {
-			return w.differ(sens, ptr, p, r)
+			return w.differ(sens, ptr, p, r, rd)
 		}
 		for _, k := range sortedKeys(unionKeys(pm, rm)) {
 			if m := w.elem(a, t.Element, sens, ptr+"/"+escapePointer(k), pm[k], rm[k]); m != nil {
@@ -157,7 +166,7 @@ func (w *walker) val(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr str
 		pm, ok1 := p.(map[string]any)
 		rm, ok2 := r.(map[string]any)
 		if !ok1 || !ok2 {
-			return w.differ(sens, ptr, p, r)
+			return w.differ(sens, ptr, p, r, rd)
 		}
 		for _, k := range sortedKeys(t.Fields) {
 			if m := w.elem(nil, t.Fields[k], sens, ptr+"/"+escapePointer(k), pm[k], rm[k]); m != nil {
@@ -169,12 +178,81 @@ func (w *walker) val(a *schema.Attribute, t *schema.TypeSpec, sens bool, ptr str
 		if equalValues(t, p, r) {
 			return nil
 		}
-		return w.differ(sens, ptr, p, r)
+		return w.differ(sens, ptr, p, r, rd)
 	}
 }
 
-func (w *walker) differ(sens bool, ptr string, p, r any) *mismatch {
+// differ records a mismatch. rd replaces every sensitive or write-only
+// field inside a collection or object value, at any depth, so that a
+// difference reported on a parent element cannot print what a child hides.
+func (w *walker) differ(sens bool, ptr string, p, r any, rd func(any) any) *mismatch {
+	if !sens {
+		p, r = rd(p), rd(r)
+	}
 	return &mismatch{Pointer: ptr, Planned: display(p, sens), Returned: display(r, sens)}
+}
+
+// redactAttr redacts a whole attribute value: the attribute itself, or
+// anything sensitive in its nested attributes.
+func redactAttr(a *schema.Attribute, v any) any {
+	if v == nil {
+		return nil
+	}
+	if a.Sensitive || a.WriteOnly {
+		return sensitivePlaceholder
+	}
+	if a.Type != schema.TypeNested {
+		return v
+	}
+	switch a.Nesting {
+	case schema.NestingList, schema.NestingSet:
+		arr, ok := v.([]any)
+		if !ok {
+			return sensitivePlaceholder
+		}
+		out := make([]any, len(arr))
+		for i, e := range arr {
+			out[i] = redactObject(a.Attributes, e)
+		}
+		return out
+	case schema.NestingMap:
+		m, ok := v.(map[string]any)
+		if !ok {
+			return sensitivePlaceholder
+		}
+		out := make(map[string]any, len(m))
+		for k, e := range m {
+			out[k] = redactObject(a.Attributes, e)
+		}
+		return out
+	}
+	return redactObject(a.Attributes, v)
+}
+
+// redactObject redacts the fields of one nested object. A value that does
+// not have the expected shape is replaced entirely when it is a collection.
+func redactObject(attrs map[string]*schema.Attribute, v any) any {
+	if v == nil {
+		return nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		switch v.(type) {
+		case map[string]any, []any:
+			return sensitivePlaceholder
+		}
+		return v
+	}
+	out := make(map[string]any, len(m))
+	for k, e := range m {
+		if sub := attrs[k]; sub != nil {
+			out[k] = redactAttr(sub, e)
+		} else {
+			// Not in the schema: never print it.
+			out[k] = sensitivePlaceholder
+		}
+	}
+	return out
 }
 
 // display renders a wire value for a diagnostic: sensitive values are

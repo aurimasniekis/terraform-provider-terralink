@@ -52,6 +52,10 @@ func violationFixture(t *testing.T, rewrite func(map[string]any)) (*link.Frozen,
 				"priority": {Type: schema.TypeString, Optional: true},
 				"token":    {Type: schema.TypeString, Optional: true, Sensitive: true},
 			}},
+			"grants": {Type: schema.TypeNested, Nesting: schema.NestingSet, Optional: true, Attributes: map[string]*schema.Attribute{
+				"name": {Type: schema.TypeString, Required: true},
+				"key":  {Type: schema.TypeString, Optional: true, Sensitive: true},
+			}},
 		},
 	}, rewriter{rewrite: rewrite}); err != nil {
 		t.Fatal(err)
@@ -178,3 +182,38 @@ func TestInvalidResultStateIsContractViolation(t *testing.T) {
 		t.Errorf("summary = %q", le.Summary)
 	}
 }
+
+// A whole collection differing must not print sensitive fields nested in it.
+func TestCollectionDifferenceRedactsNestedSensitiveValues(t *testing.T) {
+	const canary = "canary-nested-9d41"
+	check := func(name string, le *link.Error, wantPath string) {
+		t.Helper()
+		if strings.Contains(le.Error(), canary) || strings.Contains(le.Detail, canary) {
+			t.Errorf("%s: sensitive value leaked: %q", name, le.Detail)
+		}
+		if le.Path != wantPath || !strings.Contains(le.Detail, sensitiveMarker) {
+			t.Errorf("%s: path %q detail %q", name, le.Path, le.Detail)
+		}
+	}
+
+	// rules[0] holds a sensitive token and the handler drops rules[1].
+	f, c := violationFixture(t, func(m map[string]any) { m["rules"] = m["rules"].([]any)[:1] })
+	plan := strings.Replace(basePlan, `"token":null},{"name":"r1"`, `"token":"`+canary+`"},{"name":"r1"`, 1)
+	if !strings.Contains(plan, canary) {
+		t.Fatal("canary not planted")
+	}
+	check("dropped element", asViolation(t, serveCreate(f, c, plan)), "/rules")
+
+	// A nested set differs: the whole set is compared and printed.
+	f, c = violationFixture(t, func(m map[string]any) {
+		m["grants"] = []any{map[string]any{"name": "g", "key": canary + "-other"}}
+	})
+	plan = strings.Replace(basePlan, `"rules"`, `"grants":[{"name":"g","key":"`+canary+`"}],"rules"`, 1)
+	le := asViolation(t, serveCreate(f, c, plan))
+	check("nested set", le, "/grants")
+	if !strings.Contains(le.Detail, `"name":"g"`) {
+		t.Errorf("non-sensitive fields should stay visible: %q", le.Detail)
+	}
+}
+
+const sensitiveMarker = "(sensitive value)"

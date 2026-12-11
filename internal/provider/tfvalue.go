@@ -365,10 +365,10 @@ const sensitivePlaceholder = "(sensitive value)"
 // in full and collections capped.
 func (e *inconsistency) describe(attrs map[string]*schema.Attribute) string {
 	_, _, redact := walkPointer(path.Empty(), attrs, e.Pointer)
-	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, redact), displayValue(e.Returned, redact))
+	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, redact, attrs, e.Pointer), displayValue(e.Returned, redact, attrs, e.Pointer))
 }
 
-func displayValue(v tftypes.Value, redact bool) string {
+func displayValue(v tftypes.Value, redact bool, attrs map[string]*schema.Attribute, ptr string) string {
 	switch {
 	case !v.IsKnown():
 		return "(unknown)"
@@ -380,6 +380,10 @@ func displayValue(v tftypes.Value, redact bool) string {
 	raw, _, err := toWire(v, nil)
 	if err != nil {
 		return "(unprintable value)"
+	}
+	raw, ok := redactWire(raw, attrs, ptr)
+	if !ok {
+		return sensitivePlaceholder
 	}
 	s := string(raw)
 	if len(s) > maxPrintedValue && !v.Type().Is(tftypes.String) && !v.Type().Is(tftypes.Number) && !v.Type().Is(tftypes.Bool) {
@@ -397,4 +401,119 @@ func displayPath(p string) string {
 		return "value"
 	}
 	return "attribute " + strings.ReplaceAll(strings.TrimPrefix(p, "/"), "/", ".")
+}
+
+// redactWire replaces every sensitive or write-only field, at any depth,
+// inside the wire JSON of the value found at ptr. Scalars are returned as
+// they are. It reports false when the value cannot be redacted safely.
+func redactWire(raw []byte, attrs map[string]*schema.Attribute, ptr string) ([]byte, bool) {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, false
+	}
+	switch v.(type) {
+	case map[string]any, []any:
+	default:
+		return raw, true
+	}
+	a, inElem := attrAt(attrs, ptr)
+	if a == nil {
+		// Not resolvable to a schema attribute: do not print structure.
+		return nil, false
+	}
+	var out any
+	if inElem {
+		out = redactObjectValue(a.Attributes, v)
+	} else {
+		out = redactAttrValue(a, v)
+	}
+	b, err := json.Marshal(out)
+	return b, err == nil
+}
+
+// attrAt resolves a JSON Pointer to the attribute whose value (or, with
+// inElem, one element of whose nested collection) lives there.
+func attrAt(attrs map[string]*schema.Attribute, ptr string) (*schema.Attribute, bool) {
+	unescape := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~") }
+	parts := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
+	a := attrs[unescape(parts[0])]
+	if a == nil {
+		return nil, false
+	}
+	inElem := false
+	for _, seg := range parts[1:] {
+		if a.Type != schema.TypeNested {
+			return a, false
+		}
+		if inElem || a.Nesting == schema.NestingSingle || a.Nesting == "" {
+			child := a.Attributes[unescape(seg)]
+			if child == nil {
+				return nil, false
+			}
+			a, inElem = child, false
+			continue
+		}
+		if a.Nesting == schema.NestingSet {
+			return a, false
+		}
+		inElem = true
+	}
+	return a, inElem
+}
+
+func redactAttrValue(a *schema.Attribute, v any) any {
+	if v == nil {
+		return nil
+	}
+	if a.Sensitive || a.WriteOnly {
+		return sensitivePlaceholder
+	}
+	if a.Type != schema.TypeNested {
+		return v
+	}
+	switch a.Nesting {
+	case schema.NestingList, schema.NestingSet:
+		arr, ok := v.([]any)
+		if !ok {
+			return sensitivePlaceholder
+		}
+		out := make([]any, len(arr))
+		for i, e := range arr {
+			out[i] = redactObjectValue(a.Attributes, e)
+		}
+		return out
+	case schema.NestingMap:
+		m, ok := v.(map[string]any)
+		if !ok {
+			return sensitivePlaceholder
+		}
+		out := make(map[string]any, len(m))
+		for k, e := range m {
+			out[k] = redactObjectValue(a.Attributes, e)
+		}
+		return out
+	}
+	return redactObjectValue(a.Attributes, v)
+}
+
+func redactObjectValue(attrs map[string]*schema.Attribute, v any) any {
+	if v == nil {
+		return nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		if _, isArr := v.([]any); isArr {
+			return sensitivePlaceholder
+		}
+		return v
+	}
+	out := make(map[string]any, len(m))
+	for k, e := range m {
+		if sub := attrs[k]; sub != nil {
+			out[k] = redactAttrValue(sub, e)
+		} else {
+			out[k] = sensitivePlaceholder
+		}
+	}
+	return out
 }
