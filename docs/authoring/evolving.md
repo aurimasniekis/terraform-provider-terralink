@@ -31,7 +31,8 @@ The command exits with status 1 when it finds breaking changes, or with `--fail-
 |---|---|---|
 | Add a type, an optional attribute, or a data source | info | Nothing existing changes. |
 | Loosen validation, make a required attribute optional | info | Existing configurations still validate. |
-| Change a default, tighten validation, add `replace_on_change`, drop `update`, remove `sensitive` | warning | Existing configurations keep working, but plans show new diffs or replacements, or values become visible. |
+| Add or remove `keep_prior`, or change its `unless_changed` | info | Plans only get less or more noisy. |
+| Change a default, tighten validation, add `replace_on_change`, drop `update`, remove `sensitive`, add or remove `lifecycle.detach_on_delete` | warning | Existing configurations keep working, but plans show new diffs or replacements, or values become visible. |
 | Remove a configurable attribute, add a required one, change a type, change identity, drop `import`, remove a type or data source | breaking | Configurations, state or imports stop working. |
 | Breaking changes without a new major version | breaking | Users read the version to decide whether to review. |
 
@@ -67,3 +68,7 @@ There is no migration that converts types. To change a type, add a new attribute
 | `moved` blocks across type names | 1.8+ | Lets users change their `prefix` without replacing anything. |
 
 Adding a write-only attribute is a compatible change. Users on older Terraform only hit the error if they set it.
+
+## Newer TerraLink features
+
+Definitions that use `keep_prior` or `lifecycle.detach_on_delete` need provider 0.2.0 or later. Older providers reject them as unknown fields, because definitions are parsed strictly. To keep users of older providers working, serve the previous contract next to the new one until they upgrade.

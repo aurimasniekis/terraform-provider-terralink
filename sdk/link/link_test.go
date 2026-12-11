@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -193,4 +194,40 @@ func TestConcurrentOperations(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// linktest plans keep_prior attributes like the provider does.
+func TestLinktestPlansKeepPrior(t *testing.T) {
+	s := testlink.NewStore()
+	def := testlink.WidgetSchema()
+	def.Attributes["tier"] = &schema.Attribute{Type: schema.TypeString, Optional: true, Computed: true, KeepPrior: &schema.KeepPrior{}}
+	def.Attributes["slug"] = &schema.Attribute{Type: schema.TypeString, Computed: true, KeepPrior: &schema.KeepPrior{UnlessChanged: []string{"name"}}}
+	def.Attributes["revision"] = &schema.Attribute{Type: schema.TypeInt64, Computed: true}
+	l := link.New(link.Info{ID: "foo", Name: "Foo Link", Version: "1.0.0"})
+	if err := l.Resource("widget", def, s); err != nil {
+		t.Fatal(err)
+	}
+	f, err := l.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := linktest.New(t, f)
+	prior := &linktest.State{Values: map[string]any{"id": "w1", "name": "a", "region": "eu", "size": 1, "tier": "gold", "slug": "a", "revision": 3}}
+
+	planned, unknown := h.Plan("widget", map[string]any{"name": "a", "region": "eu", "size": 2}, prior)
+	if planned["tier"] != "gold" || planned["slug"] != "a" || !slices.Equal(unknown, []string{"/revision"}) {
+		t.Errorf("unrelated change: planned %v, unknown %v", planned, unknown)
+	}
+	planned, unknown = h.Plan("widget", map[string]any{"name": "b", "region": "eu"}, prior)
+	if planned["tier"] != "gold" || !slices.Contains(unknown, "/slug") {
+		t.Errorf("rename: planned %v, unknown %v", planned, unknown)
+	}
+	planned, _ = h.Plan("widget", map[string]any{"name": "a", "region": "eu", "size": 2, "tier": "silver"}, prior)
+	if planned["tier"] != "silver" {
+		t.Errorf("configured value: planned %v", planned)
+	}
+	_, unknown = h.Plan("widget", map[string]any{"name": "a", "region": "eu"}, nil)
+	if !slices.Contains(unknown, "/tier") || !slices.Contains(unknown, "/slug") {
+		t.Errorf("create: unknown %v", unknown)
+	}
 }

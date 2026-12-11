@@ -61,6 +61,11 @@ type Attribute struct {
 	// (for example an ID). The provider keeps the prior value during plan
 	// instead of showing "(known after apply)".
 	Stable bool `json:"stable,omitempty"`
+	// KeepPrior keeps the prior state value at plan time while the attribute
+	// is not configured, instead of "(known after apply)". Only top-level,
+	// computed resource attributes without Stable, Default or WriteOnly
+	// qualify. See KeepPrior.
+	KeepPrior *KeepPrior `json:"keep_prior,omitempty"`
 	// Sensitive redacts the value in Terraform UI output. It does NOT keep
 	// the value out of Terraform state.
 	Sensitive bool `json:"sensitive,omitempty"`
@@ -87,6 +92,15 @@ type Attribute struct {
 	Example string `json:"example,omitempty"`
 	// Deprecation marks the attribute as deprecated.
 	Deprecation *Deprecation `json:"deprecation,omitempty"`
+}
+
+// KeepPrior configures Attribute.KeepPrior. The zero value keeps the prior
+// value whenever the attribute is not configured.
+type KeepPrior struct {
+	// UnlessChanged lists other top-level attributes of the same resource.
+	// While any of them changes (or is unknown) in the plan, the value is
+	// left unknown, because the service derives it from them.
+	UnlessChanged []string `json:"unless_changed,omitempty"`
 }
 
 // Validators are static, side-effect-free constraints.

@@ -239,6 +239,9 @@ func (r renderer) behaviour(b *bytes.Buffer, res *schema.Resource) {
 	if !lc.Update {
 		items = append(items, "Changing any argument replaces the object; this type does not support in-place updates.")
 	}
+	if lc.DetachOnDelete {
+		items = append(items, "Destroying this resource only detaches it: the object remains in the service, and Terraform no longer manages it.")
+	}
 	if lc.Async {
 		items = append(items, "Operations are asynchronous. Terraform waits for them up to the provider's `operation_timeout` (default 20m); an unfinished create is saved and resumed on the next refresh.")
 	}
@@ -342,6 +345,9 @@ func (r renderer) details(a *schema.Attribute, forceNew bool) string {
 	}
 	if a.Computed && configurable && a.Default == nil {
 		parts = append(parts, "Computed by the service when not set.")
+	}
+	if a.KeepPrior != nil {
+		parts = append(parts, keepPriorText(a))
 	}
 	if a.Deprecation != nil {
 		parts = append(parts, "**Deprecated:** "+deprecationText(a.Deprecation))
@@ -451,6 +457,22 @@ func specLabel(t *schema.TypeSpec) string {
 		return "Object"
 	}
 	return t.Type
+}
+
+// keepPriorText describes keep_prior for an attribute's documentation.
+func keepPriorText(a *schema.Attribute) string {
+	s := "Keeps its previous value when the resource changes"
+	if a.Optional {
+		s = "Keeps its previous value unless configured"
+	}
+	if deps := a.KeepPrior.UnlessChanged; len(deps) > 0 {
+		names := make([]string, len(deps))
+		for i, n := range deps {
+			names[i] = "`" + n + "`"
+		}
+		s += "; it is recomputed when " + strings.Join(names, " or ") + " changes"
+	}
+	return s + "."
 }
 
 // identityAdvertised mirrors the provider's rule: identity is offered only

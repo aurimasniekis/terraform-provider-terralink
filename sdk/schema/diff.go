@@ -168,6 +168,12 @@ func (d *differ) resource(path string, o, n *Resource) {
 	if !o.Lifecycle.Update && n.Lifecycle.Update {
 		d.add(Info, path+".lifecycle.update", "in-place updates are now supported")
 	}
+	if !o.Lifecycle.DetachOnDelete && n.Lifecycle.DetachOnDelete {
+		d.add(Warning, path+".lifecycle.detach_on_delete", "destroying an instance now only detaches it: the object remains in the service")
+	}
+	if o.Lifecycle.DetachOnDelete && !n.Lifecycle.DetachOnDelete {
+		d.add(Warning, path+".lifecycle.detach_on_delete", "destroying an instance now deletes the object instead of only detaching it")
+	}
 	if !reflect.DeepEqual(lifecycleRest(o.Lifecycle), lifecycleRest(n.Lifecycle)) {
 		d.add(Info, path+".lifecycle", "recovery or consistency settings changed (async, idempotent_create, natural_key or read_after_write)")
 	}
@@ -182,7 +188,7 @@ func (d *differ) resource(path string, o, n *Resource) {
 }
 
 func lifecycleRest(l Lifecycle) Lifecycle {
-	l.Update, l.Import = false, false
+	l.Update, l.Import, l.DetachOnDelete = false, false, false
 	return l
 }
 
@@ -288,6 +294,16 @@ func (d *differ) attribute(p string, o, n *Attribute, resource bool) {
 	}
 	if o.ReplaceOnChange && !n.ReplaceOnChange {
 		d.add(Info, p, "changes are now applied in place")
+	}
+	if !reflect.DeepEqual(o.KeepPrior, n.KeepPrior) {
+		switch {
+		case n.KeepPrior == nil:
+			d.add(Info, p+".keep_prior", "removed: the value shows as (known after apply) again whenever the resource changes")
+		case o.KeepPrior == nil:
+			d.add(Info, p+".keep_prior", "added: the prior value is kept at plan time while the attribute is not configured")
+		default:
+			d.add(Info, p+".keep_prior", "unless_changed changed from %v to %v", o.KeepPrior.UnlessChanged, n.KeepPrior.UnlessChanged)
+		}
 	}
 	if !reflect.DeepEqual(o.Default, n.Default) {
 		d.add(Warning, p, "default changed from %s to %s: instances that do not set it plan an update", jsonText(o.Default), jsonText(n.Default))

@@ -14,7 +14,7 @@ The digest has three jobs, and none of them involves documentation:
 
 The gateway never reads documentation, and Terraform uses it only for hover text, `providers schema`, deprecation warnings and generated pages.
 
-v0.1.0 compatibility is not a constraint: no project depends on its digests yet. The plan for v0.1.1 kept documentation in the digest only to avoid changing existing digests.
+v0.1.0 compatibility is not a constraint: no project depends on its digests yet. The first plan for the next release kept documentation in the digest only to avoid changing existing digests.
 
 ## Decision
 
