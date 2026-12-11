@@ -2,7 +2,7 @@ module github.com/aurimasniekis/terraform-provider-terralink
 
 go 1.26.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 // The SDK lives in this repository as a separate module. The provider is
 // built from this repository, so a local replace is safe; it is removed in
