@@ -33,10 +33,10 @@ CI runs both on every push (the `release-snapshot` job, which sets `GORELEASER_C
 
 ## Release runbook
 
-Follow the steps in order. The first release is `v0.1.0`; later releases use the same steps, skipping the first-time-only one.
+Follow the steps in order. Every release uses the same steps, except the first-time-only one. The examples below use `vX.Y.Z`, for instance `v0.2.0`.
 
 ::: warning Tags are never moved or deleted
-Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. If a release turns out broken, do not retag. Fix forward and release the next patch version (for example `v0.1.1`).
+Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. If a release turns out broken, do not retag. Fix forward and release the next patch version (for example `v0.2.1`).
 :::
 
 ### 1. Pre-tag checklist
@@ -44,7 +44,8 @@ Once pushed, a tag is permanent: the Go module proxy and the Registry cache it. 
 - `main` is green, including the `security` workflow, the Windows acceptance job and the macOS jobs. If a macOS job fails for a reason unrelated to the change, re-run it until it is green; do not tag on a red run.
 - The signing dry run passes on `main`: in the Actions tab, run the `release` workflow manually on `main` (`workflow_dispatch`). Its `signing-dry-run` job imports the key, builds a snapshot, signs the checksums and verifies the signature, without publishing anything. Repeat it if the release configuration or the signing secrets changed since it last passed.
 - `goreleaser check` passes, and the local snapshot and smoke test above succeed.
-- The `Unreleased` entries in `CHANGELOG.md` are moved under the new version.
+- The `Unreleased` entries in `CHANGELOG.md` are moved under the new version, with its date and the compare links at the bottom.
+- `docs/guide/upgrading.md` has a section for the upgrade if it needs any user action (a changed digest, a new minimum provider version, a changed error code).
 - The docs build passes (`pnpm --dir docs build`).
 
 ### 2. Tag the SDK
@@ -67,11 +68,13 @@ GOWORK=off GOFLAGS=-mod=mod go list -m github.com/aurimasniekis/terraform-provid
 
 Open a pull request that, in the root module and in each adapter module (`sdk/adapters/fasthttp`, `sdk/adapters/fiber`, `sdk/adapters/examples`):
 
-- removes the `replace` directive for the SDK (in the root module this is the dev-cycle `replace … => ./sdk` that keeps `GOWORK=off` builds working between releases),
-- requires `github.com/aurimasniekis/terraform-provider-terralink/sdk vX.Y.Z`,
+- removes the `replace` directive for the SDK if there is one (in the root module this is the dev-cycle `replace … => ./sdk` that keeps `GOWORK=off` builds working between releases; the adapter modules normally have none),
+- requires `github.com/aurimasniekis/terraform-provider-terralink/sdk vX.Y.Z` (the root module and all three adapter modules, including when the previous release's version is still required),
 - runs `GOWORK=off go mod tidy`.
 
-Merge it once CI is green.
+Check the result with `GOWORK=off go build ./...` in the root module and in each of the three adapter modules.
+
+Merge it once CI is green. Only `go.mod` and `go.sum` files change in this pull request.
 
 ::: danger Keep `sdk/` unchanged
 Nothing under `sdk/` may change between the SDK tag and the provider tag. GoReleaser builds the release binary with `GOWORK=off` from the root module alone, so it uses the tagged SDK from `go.mod`, the same SDK `go install …@vX.Y.Z` users get. The `go.work` workspace plays no part in the release build. Freezing `sdk/` keeps the tag and the code the release is built from identical. If `sdk/` must change, tag a new SDK version and repeat from step 2.
@@ -121,7 +124,7 @@ Add the tag to `docs/versions.json` on `main` (through a pull request). The docs
 
 ### 9. Restore the dev-cycle replace
 
-After the release, open a pull request that adds back the dev-cycle directive to the root `go.mod`, in the place step 3 removed it:
+After the release, open a pull request that adds back the dev-cycle directive to the root `go.mod` (only the root module; the adapters keep requiring the tagged SDK), in the place step 3 removed it:
 
 ```
 replace github.com/aurimasniekis/terraform-provider-terralink/sdk => ./sdk

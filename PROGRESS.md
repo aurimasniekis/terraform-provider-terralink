@@ -2,7 +2,7 @@
 
 This ledger is honest about state. **Verified** means a named test or recorded run demonstrates the behaviour. Nothing here is production-ready until the M8 readiness criteria are met.
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Milestones
 
@@ -111,4 +111,4 @@ These are run once per CI build (`-benchtime 1x`) so they keep compiling. CI doe
 - Windows behaviour (file locking, atomic rename) is covered only by the CI acceptance job, which fails CI when it breaks. It has not been checked by hand on Windows.
 - A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
 - Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
-- The provider address is `aurimasniekis/terralink`. The GPG key and its secrets are configured, and the signing dry run passed on 2026-12-10. v0.1.0 is the first signed release (2026-12-11).
+- The provider address is `aurimasniekis/terralink`. The GPG key and its secrets are configured, and the signing dry run passed on 2026-12-10. v0.1.0 is the first signed release (2026-12-11). v0.2.0 changes the contract digest (every digest changes once) and adds `keep_prior`, `detach_on_delete` and the `contract_violation` error code.
