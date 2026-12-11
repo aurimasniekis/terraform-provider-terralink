@@ -237,3 +237,36 @@ func TestCollectionDifferenceRedactsNestedSensitiveValues(t *testing.T) {
 }
 
 const sensitiveMarker = "(sensitive value)"
+
+// nilDataSource returns neither a state nor an error.
+type nilDataSource struct{}
+
+func (nilDataSource) Read(context.Context, *link.DataSourceReadRequest) (*link.DataSourceReadResponse, error) {
+	return nil, nil
+}
+
+func TestDataSourceNoResponseIsContractViolation(t *testing.T) {
+	l := link.New(link.Info{ID: "t", Name: "T", Version: "1.0.0"})
+	def := schema.DataSource{Attributes: map[string]*schema.Attribute{"n": {Type: schema.TypeString, Required: true}}}
+	if err := l.DataSource("thing", def, nilDataSource{}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := l.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := protocol.Contract{Link: "t", Version: "1.0.0", Digest: f.Digest()}
+	_, err = f.ServeDataSource(context.Background(), "thing", &protocol.DataSourceRequest{
+		Protocol: protocol.Version, Contract: c, Config: json.RawMessage(`{"n":"a"}`)})
+	le := asViolation(t, err)
+	if !strings.Contains(le.Summary, "data source handler returned no response") {
+		t.Errorf("summary = %q", le.Summary)
+	}
+	d, pe := link.AsProtocolError(le)
+	if d.Code != protocol.CodeContractViolation || protocol.StatusForCode(pe.Code) != 500 {
+		t.Errorf("diagnostic = %+v, error = %+v", d, pe)
+	}
+	if protocol.Retryable(protocol.CodeContractViolation) {
+		t.Error("contract_violation must not be retried")
+	}
+}
