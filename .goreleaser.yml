@@ -26,6 +26,9 @@ builds:
   - main: .
     env:
       - CGO_ENABLED=0
+      # Build from the root module alone, not the go.work workspace, so the binary
+      # records the tagged SDK ("dep …/sdk v0.1.0") instead of "(devel)".
+      - GOWORK=off
     mod_timestamp: "{{ .CommitTimestamp }}"
     flags:
       - -trimpath
