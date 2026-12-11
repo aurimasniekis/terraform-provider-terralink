@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -178,13 +179,13 @@ func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, r
 					"Before retrying, check whether it exists; if it does, import it (terraform import or an import block) instead of applying again, to avoid a duplicate.", err, r.rt.link.Name()))
 			return
 		}
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to create "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to create "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	contract, _ := getAttr(req.Plan.Raw, ContractAttribute)
 	final, pending, err := r.await(ctx, protocol.OpCreate, *pr, out)
 	if err != nil && pending == nil {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to create "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to create "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	if pending != nil {
@@ -245,7 +246,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			resp.State.RemoveResource(ctx)
 			return
 		case err != nil:
-			addClientError(&resp.Diagnostics, path.Empty(), fmt.Sprintf("The pending %s of %s failed", m.PendingOp, r.rt.typeName), err, r.rt.link)
+			addClientError(&resp.Diagnostics, path.Empty(), fmt.Sprintf("The pending %s of %s failed", m.PendingOp, r.rt.typeName), err, r.rt.link, r.rt.def.Attributes)
 			return
 		case res.Operation != nil:
 			resp.Diagnostics.AddWarning(fmt.Sprintf("%s of %s still in progress", m.PendingOp, r.rt.typeName),
@@ -273,7 +274,7 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 	if err != nil {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to read "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to read "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	state, ok := r.decodeState(out.State, contract, tftypes.Value{}, &resp.Diagnostics, "read")
@@ -301,12 +302,12 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	pr := protocol.ResourceRequest{Config: cfg, Planned: planned, Prior: prior, UnknownPaths: unknown, Private: priv}
 	out, err := r.inst.client.Resource(ctx, r.opName(protocol.OpUpdate), r.rt.typeID, protocol.OpUpdate, &pr, false)
 	if err != nil {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	final, pending, err := r.await(ctx, protocol.OpUpdate, pr, out)
 	if err != nil && pending == nil {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to update "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	if pending != nil {
@@ -345,7 +346,7 @@ func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 	if err != nil {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	_, pending, err := r.await(ctx, protocol.OpDelete, pr, out)
@@ -355,7 +356,7 @@ func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 	if err != nil && !client.IsCode(err, protocol.CodeNotFound) {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to delete "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 	}
 }
 
@@ -383,7 +384,7 @@ func (r *linkResource) ImportState(ctx context.Context, req resource.ImportState
 			resp.Diagnostics.AddError("Cannot import "+r.rt.typeName, fmt.Sprintf("%s reports that no object has the ID %q.%s", r.rt.link.Name(), req.ID, hint))
 			return
 		}
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to import "+r.rt.typeName, err, r.rt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to import "+r.rt.typeName, err, r.rt.link, r.rt.def.Attributes)
 		return
 	}
 	state, ok := r.decodeState(out.State, tftypes.NewValue(tftypes.String, r.rt.link.Digest()), tftypes.Value{}, &resp.Diagnostics, "import")
@@ -429,8 +430,18 @@ func (r *linkResource) decodeState(raw json.RawMessage, contract tftypes.Value, 
 	}
 	if planned.Type() != nil {
 		if err := checkConsistent(planned, v, ""); err != nil {
-			diags.AddError(fmt.Sprintf("%s changed a planned value", r.rt.link.Name()),
-				fmt.Sprintf("After %s of %s, %v. Links must store configured values exactly as given (reject invalid input instead of normalizing it). This is a bug in the Link gateway.", op, r.rt.typeName, err))
+			summary := fmt.Sprintf("%s changed a planned value", r.rt.link.Name())
+			detail := fmt.Sprintf("After %s of %s, %v. Links must store configured values exactly as given (reject invalid input instead of normalizing it). This is a bug in the Link gateway.", op, r.rt.typeName, err)
+			var inc *inconsistency
+			if errors.As(err, &inc) {
+				detail = fmt.Sprintf("After %s of %s, the gateway changed a planned value at %s: %s.\n\nLinks must store configured values exactly as given (reject invalid input instead of normalizing it). This is a bug in the Link gateway.\n\nError code: contract_violation",
+					op, r.rt.typeName, inc.safePointer(r.rt.def.Attributes), inc.describe(r.rt.def.Attributes))
+				if p, ok := pointerToPath(path.Empty(), r.rt.def.Attributes, inc.Pointer); ok {
+					diags.AddAttributeError(p, summary, detail)
+					return tftypes.Value{}, false
+				}
+			}
+			diags.AddError(summary, detail)
 			return tftypes.Value{}, false
 		}
 	}
@@ -559,7 +570,7 @@ func (r *linkResource) MoveState(context.Context) []resource.StateMover {
 
 // addClientError reports a protocol failure, attaching gateway diagnostics
 // to attributes when they carry a path.
-func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err error, l *snapshot.Link) {
+func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err error, l *snapshot.Link, attrs map[string]*schema.Attribute) {
 	var ce *client.Error
 	if !errors.As(err, &ce) {
 		diags.AddError(summary, err.Error())
@@ -587,11 +598,14 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 	}
 	for _, d := range ce.Diagnostics {
 		detail := d.Detail
+		if d.Code == protocol.CodeContractViolation {
+			detail = redactViolationDetail(attrs, d.Path, detail)
+		}
 		if d.Code != "" {
 			detail = strings.TrimSpace(detail + "\n\nError code: " + d.Code)
 		}
 		detail += ctxInfo + ref
-		p, hasPath := pointerToPath(base, d.Path)
+		p, hasPath := pointerToPath(base, attrs, d.Path)
 		s := summary + ": " + d.Summary
 		switch {
 		case d.Severity == protocol.SeverityWarning && hasPath:
@@ -606,17 +620,161 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 	}
 }
 
-// pointerToPath converts a top-level JSON Pointer to a framework path.
-func pointerToPath(base path.Path, ptr string) (path.Path, bool) {
+// redactViolationDetail makes sure a contract_violation detail received from
+// a gateway cannot print sensitive values, whatever that gateway is: a
+// pointer under a sensitive or write-only attribute, or a rendered
+// collection under an attribute that holds sensitive fields, is replaced.
+func redactViolationDetail(attrs map[string]*schema.Attribute, ptr, detail string) string {
+	w := walkPointerFull(path.Empty(), attrs, ptr)
+	if w.redact || (w.early && w.reached != nil && holdsSensitive(w.reached)) {
+		return "planned " + sensitivePlaceholder + ", returned " + sensitivePlaceholder
+	}
+	if strings.ContainsAny(detail, "{[") {
+		top := strings.SplitN(strings.TrimPrefix(ptr, "/"), "/", 2)[0]
+		if a := attrs[top]; ptr == "" || a == nil || holdsSensitive(a) {
+			return "planned and returned values are not shown: they may contain sensitive data"
+		}
+	}
+	return detail
+}
+
+func holdsSensitive(a *schema.Attribute) bool {
+	if a.Sensitive || a.WriteOnly {
+		return true
+	}
+	for _, c := range a.Attributes {
+		if c != nil && holdsSensitive(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// pointerCursor is a position while resolving a JSON Pointer against a
+// schema: an attribute (a), a collection element or object field type (t),
+// or the attributes of a nested object (fields).
+type pointerCursor struct {
+	a      *schema.Attribute
+	t      *schema.TypeSpec
+	fields map[string]*schema.Attribute
+}
+
+// pointerToPath converts a JSON Pointer to a framework path using the
+// attributes of the resource or data source: nested pointers become
+// AtName / AtListIndex / AtMapKey steps. A pointer into a set attaches to
+// the set, since set elements cannot be addressed. It reports false when
+// the pointer names no attribute.
+func pointerToPath(base path.Path, attrs map[string]*schema.Attribute, ptr string) (path.Path, bool) {
+	p, ok, _ := walkPointer(base, attrs, ptr)
+	return p, ok
+}
+
+// walkPointer is pointerToPath that also reports whether any attribute on
+// the way is sensitive or write-only, so values at the pointer must not be
+// printed.
+func walkPointer(base path.Path, attrs map[string]*schema.Attribute, ptr string) (path.Path, bool, bool) {
+	w := walkPointerFull(base, attrs, ptr)
+	return w.path, w.ok, w.redact
+}
+
+// pointerWalk is the result of walkPointerFull.
+type pointerWalk struct {
+	path   path.Path
+	ok     bool
+	redact bool
+	// safe is the pointer cut at the first sensitive or write-only
+	// attribute: segments below it (map keys, set positions) can be secrets
+	// themselves, so only this prefix may be printed.
+	safe string
+	// early reports that segments of the pointer were left unresolved, and
+	// reached is the attribute the walk stopped at (nil if none).
+	early   bool
+	reached *schema.Attribute
+}
+
+// walkPointerFull resolves ptr against attrs. Once the walk is under a
+// sensitive or write-only attribute it stops adding segments: the path and
+// the safe pointer end at that attribute.
+func walkPointerFull(base path.Path, attrs map[string]*schema.Attribute, ptr string) pointerWalk {
 	if ptr == "" || ptr == "/" {
-		return base, false
+		return pointerWalk{path: base, safe: ptr}
 	}
+	unescape := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~") }
 	parts := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
-	name := strings.ReplaceAll(strings.ReplaceAll(parts[0], "~1", "/"), "~0", "~")
+	name := unescape(parts[0])
 	if name == "" {
-		return base, false
+		return pointerWalk{path: base, safe: ptr}
 	}
-	return path.Root(name), true
+	p := path.Root(name)
+	a := attrs[name]
+	if a == nil {
+		return pointerWalk{path: p, ok: true, safe: ptr}
+	}
+	if a.Sensitive || a.WriteOnly {
+		return pointerWalk{path: p, ok: true, redact: true, safe: "/" + parts[0], early: len(parts) > 1, reached: a}
+	}
+	cur := pointerCursor{a: a, t: a.Spec()}
+	stop := func(i int) pointerWalk {
+		return pointerWalk{path: p, ok: true, safe: ptr, early: true, reached: cur.a}
+	}
+	for i, raw := range parts[1:] {
+		seg := unescape(raw)
+		var child *schema.Attribute
+		var next pointerCursor
+		switch {
+		case cur.fields != nil:
+			child = cur.fields[seg]
+			if child == nil {
+				return stop(i)
+			}
+			p = p.AtName(seg)
+			next = pointerCursor{a: child, t: child.Spec()}
+		case cur.t == nil:
+			return stop(i)
+		default:
+			switch cur.t.Type {
+			case schema.TypeList:
+				idx, err := strconv.Atoi(seg)
+				if err != nil {
+					return stop(i)
+				}
+				p = p.AtListIndex(idx)
+				next = elementCursor(cur)
+			case schema.TypeMap:
+				p = p.AtMapKey(seg)
+				next = elementCursor(cur)
+			case schema.TypeObject:
+				if cur.a != nil && cur.a.Type == schema.TypeNested {
+					child = cur.a.Attributes[seg]
+					if child == nil {
+						return stop(i)
+					}
+					next = pointerCursor{a: child, t: child.Spec()}
+				} else if ft := cur.t.Fields[seg]; ft != nil {
+					next = pointerCursor{t: ft}
+				} else {
+					return stop(i)
+				}
+				p = p.AtName(seg)
+			default:
+				// Sets and scalars: attach to what has been resolved.
+				return stop(i)
+			}
+		}
+		if next.a != nil && (next.a.Sensitive || next.a.WriteOnly) {
+			return pointerWalk{path: p, ok: true, redact: true, safe: "/" + strings.Join(parts[:i+2], "/"), early: i+2 < len(parts), reached: next.a}
+		}
+		cur = next
+	}
+	return pointerWalk{path: p, ok: true, safe: ptr}
+}
+
+// elementCursor is the cursor for an element of the collection at cur.
+func elementCursor(cur pointerCursor) pointerCursor {
+	if cur.a != nil && cur.a.Type == schema.TypeNested {
+		return pointerCursor{fields: cur.a.Attributes}
+	}
+	return pointerCursor{t: cur.t.Element}
 }
 
 // sameProviderType reports whether a source provider address refers to the

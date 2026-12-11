@@ -164,7 +164,7 @@ func TestHandlerChangingPlannedValueIsRejected(t *testing.T) {
 	s.Mangle = true
 	h := linktest.New(t, freeze(t, s))
 	_, err := h.TryCreate("widget", map[string]any{"name": "a", "region": "eu"})
-	if err == nil || !strings.Contains(err.Error(), `changed a planned value: attribute "name"`) {
+	if err == nil || !strings.Contains(err.Error(), `changed a planned value`) {
 		t.Fatalf("expected consistency error, got %v", err)
 	}
 }

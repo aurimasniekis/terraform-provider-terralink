@@ -183,6 +183,7 @@ Error responses use a non-2xx status and this body:
 | `unavailable` | 503 | retried |
 | `unsupported` | 501 | error |
 | `internal` | 500 | error, never retried |
+| `contract_violation` | 500 | error, never retried, attached to `path`. The gateway's result broke the Link contract (an invalid value, or a changed planned value). The `detail` names the differing element and, unless sensitive, the planned and returned values. |
 
 Routing and transport errors use the same body:
 
