@@ -1,9 +1,11 @@
 package conformance_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -210,5 +212,76 @@ func TestWriteOnlyEchoFails(t *testing.T) {
 				t.Fatal("the report prints the write-only value")
 			}
 		})
+	}
+}
+
+// The suite deletes what it created, and the record it deletes with must not
+// hold a write-only value. Here the create response echoes the token, so the
+// create check fails; cleanup must still delete the instance, with prior.token
+// null and the value never sent to the gateway.
+func TestCleanupRecordHasNoWriteOnlyValue(t *testing.T) {
+	f, store := keyLink(t)
+	good := gateway.MustNew([]*link.Frozen{f})
+	var mu sync.Mutex
+	var deletes []string
+	echoed := false
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if strings.HasSuffix(r.URL.Path, "/delete") {
+			mu.Lock()
+			deletes = append(deletes, string(body))
+			mu.Unlock()
+		}
+		rec := httptest.NewRecorder()
+		good.ServeHTTP(rec, r)
+		out := rec.Body.Bytes()
+		if strings.HasSuffix(r.URL.Path, "/create") && !echoed && rec.Code == http.StatusOK {
+			var m map[string]any
+			if err := json.Unmarshal(out, &m); err == nil {
+				if st, ok := m["state"].(map[string]any); ok {
+					st["token"] = secretValue
+					echoed = true
+					out, _ = json.Marshal(m)
+				}
+			}
+		}
+		for k, v := range rec.Header() {
+			w.Header()[k] = v
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write(out)
+	})
+	rep := run(t, h, conformance.Config{Document: parsed(t, f), Fixtures: keyFixtures})
+	if !echoed {
+		t.Fatal("the test never injected the value")
+	}
+	if !rep.Failed() {
+		t.Fatal("a create response that echoes a write-only value must fail the run")
+	}
+	if len(store.keys) != 0 {
+		t.Fatalf("%d keys left behind", len(store.keys))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(deletes) == 0 {
+		t.Fatal("cleanup sent no delete request")
+	}
+	for _, body := range deletes {
+		if strings.Contains(body, secretValue) {
+			t.Fatal("a cleanup delete carries the write-only value")
+		}
+		var m struct {
+			Prior map[string]any `json:"prior"`
+		}
+		if err := json.Unmarshal([]byte(body), &m); err != nil {
+			t.Fatalf("delete request is not JSON: %v", err)
+		}
+		if v, ok := m.Prior["token"]; !ok || v != nil {
+			t.Fatalf("cleanup delete has prior.token %v (present %v), want null", v, ok)
+		}
+	}
+	if strings.Contains(rep.String(), secretValue) {
+		t.Fatal("the report prints the write-only value")
 	}
 }

@@ -619,16 +619,19 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 			again, err = r.settle(ctx, typeID, protocol.OpCreate, create, again)
 		}
 		if err == nil {
+			// The write-only check runs on every retry response, including one
+			// that created a duplicate, so a leaked value is reported first.
 			id := identity(def, decodeMap(again.State))
-			if want := identity(def, r.created[typeID]); id != want {
+			want := identity(def, r.created[typeID])
+			if id != want {
 				// The duplicate is a real object: have cleanup delete it too.
 				if dup := decodeMap(again.State); hasIdentity(def, dup) {
 					blankWriteOnly(def, dup)
 					r.extras = append(r.extras, extra{typeID: typeID, state: dup, private: again.Private})
 				}
+			}
+			if err = checkWriteOnlyNull(def, again.State); err == nil && id != want {
 				err = fmt.Errorf("retry with the same Idempotency-Key created another instance (%s, first %s)", id, want)
-			} else {
-				err = checkWriteOnlyNull(def, again.State)
 			}
 		}
 		r.check(prefix+"a create retried with the same Idempotency-Key returns the same instance", err)
