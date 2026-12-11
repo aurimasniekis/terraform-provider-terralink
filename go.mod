@@ -4,9 +4,9 @@ go 1.26.0
 
 toolchain go1.27.5
 
-// The SDK lives in this repository as a separate module and is consumed at its
-// tagged release. go.work still uses the local copy for development.
-// dev cycle: removed at release after sdk/vX.Y.Z is tagged (docs/contributing/releasing.md step 3)
+// The SDK lives in this repository as a separate module. This replace points the
+// root module at the local copy so changes under sdk/ build during development.
+// The release removes it (docs/contributing/releasing.md, step 3) and step 9 restores it.
 replace github.com/aurimasniekis/terraform-provider-terralink/sdk => ./sdk
 
 require (

@@ -74,7 +74,7 @@ Open a pull request that, in the root module and in each adapter module (`sdk/ad
 Merge it once CI is green.
 
 ::: danger Keep `sdk/` unchanged
-Nothing under `sdk/` may change between the SDK tag and the provider tag. The release binary is built with the committed `go.work`, which uses the local `sdk/` directory, while `go install …@vX.Y.Z` users get the tagged SDK. Freezing `sdk/` keeps the two identical. If `sdk/` must change, tag a new SDK version and repeat from step 2.
+Nothing under `sdk/` may change between the SDK tag and the provider tag. GoReleaser builds the release binary with `GOWORK=off` from the root module alone, so it uses the tagged SDK from `go.mod`, the same SDK `go install …@vX.Y.Z` users get. The `go.work` workspace plays no part in the release build. Freezing `sdk/` keeps the tag and the code the release is built from identical. If `sdk/` must change, tag a new SDK version and repeat from step 2.
 :::
 
 ### 4. Tag the provider and the adapters
@@ -118,6 +118,16 @@ Add the tag to `docs/versions.json` on `main` (through a pull request). The docs
 - `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@vX.Y.Z` works and `terralink version` prints `vX.Y.Z`.
 - The SDK and adapter versions resolve on the Go module proxy (`go list -m <module>@vX.Y.Z`).
 - The docs site shows the new version in its version menu.
+
+### 9. Restore the dev-cycle replace
+
+After the release, open a pull request that adds back the dev-cycle directive to the root `go.mod`, in the place step 3 removed it:
+
+```
+replace github.com/aurimasniekis/terraform-provider-terralink/sdk => ./sdk
+```
+
+Then run `GOWORK=off go mod tidy` and merge it once CI is green. With the replace back, `GOWORK=off` builds of the root module use the local `sdk/` during development again. If the next change does not need an untagged SDK change, this can wait: re-add the replace in the first pull request that changes `sdk/` and needs the provider to build against it.
 
 ## Version strings
 
