@@ -141,6 +141,14 @@ type runner struct {
 	report   *Report
 	created  map[string]map[string]any  // resource type -> latest state
 	private  map[string]json.RawMessage // resource type -> latest private state
+	extras   []extra                    // duplicates created by a failed idempotent retry
+}
+
+// extra is an instance beyond the one tracked per type, deleted at cleanup.
+type extra struct {
+	typeID  string
+	state   map[string]any
+	private json.RawMessage
 }
 
 // Run executes the suite. It returns an error only if the suite could not
@@ -548,7 +556,10 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		r.created[typeID] = raw
 		r.private[typeID] = out.Private
 	} else {
-		r.fail(prefix+"cleanup", "cannot clean up: the create response has no identity (%s), so the created object may still exist", strings.Join(def.Identity.Attributes, ", "))
+		r.report.Results = append(r.report.Results, Result{
+			Name: prefix + "cleanup", Status: Fail, Cleanup: true,
+			Detail: fmt.Sprintf("cannot clean up: the create response has no identity (%s), so the created object may still exist", strings.Join(def.Identity.Attributes, ", ")),
+		})
 	}
 	state, ok := r.validState(prefix+"create returns a conforming state that keeps planned values", def, out.State, plannedRaw, unknown)
 	if !ok {
@@ -565,6 +576,10 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		if err == nil {
 			id := identity(def, decodeMap(again.State))
 			if want := identity(def, r.created[typeID]); id != want {
+				// The duplicate is a real object: have cleanup delete it too.
+				if dup := decodeMap(again.State); hasIdentity(def, dup) {
+					r.extras = append(r.extras, extra{typeID: typeID, state: dup, private: again.Private})
+				}
 				err = fmt.Errorf("retry with the same Idempotency-Key created another instance (%s, first %s)", id, want)
 			}
 		}
@@ -770,6 +785,20 @@ func (r *runner) cleanupTimeout() time.Duration {
 func (r *runner) cleanup(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cleanupTimeout())
 	defer cancel()
+	for i := len(r.extras) - 1; i >= 0; i-- {
+		x := r.extras[i]
+		state, _ := json.Marshal(x.state)
+		del := protocol.ResourceRequest{Prior: state, Private: x.private}
+		out, _, err := r.resourceCall(ctx, x.typeID, protocol.OpDelete, del)
+		if err == nil {
+			_, err = r.settle(ctx, x.typeID, protocol.OpDelete, del, out)
+		}
+		if err != nil {
+			r.report.Results = append(r.report.Results, Result{
+				Name: "cleanup: could not delete duplicate " + x.typeID + " " + identity(r.doc.Resources[x.typeID], x.state), Status: Fail, Detail: err.Error(), Cleanup: true,
+			})
+		}
+	}
 	types := sortedKeys(r.created)
 	sort.Sort(sort.Reverse(sort.StringSlice(types)))
 	for _, typeID := range types {

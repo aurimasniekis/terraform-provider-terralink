@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -217,6 +218,71 @@ func TestCleanupFailureIsReportedSeparately(t *testing.T) {
 	}
 	if !rep.Failed() {
 		t.Fatal("a cleanup failure must fail the run")
+	}
+	if !strings.Contains(rep.String(), "Cleanup failures") {
+		t.Fatal("report has no cleanup section")
+	}
+}
+
+// A failed idempotent retry creates a duplicate; cleanup must delete it.
+func TestIdempotentRetryDuplicateIsDeleted(t *testing.T) {
+	store := testlink.NewStore()
+	l := link.New(link.Info{ID: "foo", Name: "Foo Link", Version: "1.0.0"})
+	res := testlink.WidgetSchema()
+	res.Lifecycle.IdempotentCreate = true
+	if err := l.Resource("widget", res, store); err != nil {
+		t.Fatal(err)
+	}
+	f, err := l.Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The store ignores the Idempotency-Key, so the retry makes a new id.
+	h := gateway.MustNew([]*link.Frozen{f})
+	fx := conformance.Fixtures{Resources: fooFixtures.Resources}
+	rep := run(t, h, conformance.Config{Document: parsed(t, f), Fixtures: fx})
+	failed := false
+	for _, r := range rep.Results {
+		if r.Status == conformance.Fail && strings.Contains(r.Name, "same Idempotency-Key") {
+			failed = true
+		}
+	}
+	if !failed {
+		t.Fatal("expected the idempotent retry check to fail")
+	}
+	if n := store.Len(); n != 0 {
+		t.Fatalf("%d objects left behind", n)
+	}
+	if len(rep.CleanupFailures()) != 0 {
+		t.Fatalf("unexpected cleanup failures: %v", rep.CleanupFailures())
+	}
+}
+
+// A create response without an identity cannot be cleaned up; that is
+// reported as a cleanup failure.
+func TestNoIdentityCreateIsCleanupFailure(t *testing.T) {
+	store := testlink.NewStore()
+	f := storeLink(t, store)
+	good := gateway.MustNew([]*link.Frozen{f})
+	idField := regexp.MustCompile(`"id":"[^"]*",?`)
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := httptest.NewRecorder()
+		good.ServeHTTP(rec, r)
+		body := rec.Body.String()
+		if strings.HasSuffix(r.URL.Path, "/create") {
+			body = idField.ReplaceAllString(body, "")
+		}
+		for k, v := range rec.Header() {
+			w.Header()[k] = v
+		}
+		w.Header().Del("Content-Length")
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write([]byte(body))
+	})
+	rep := run(t, h, conformance.Config{Document: parsed(t, f), Fixtures: fooFixtures})
+	cf := rep.CleanupFailures()
+	if len(cf) != 1 || !strings.Contains(cf[0].Detail, "cannot clean up") {
+		t.Fatalf("cleanup failures = %v", cf)
 	}
 	if !strings.Contains(rep.String(), "Cleanup failures") {
 		t.Fatal("report has no cleanup section")
