@@ -4,7 +4,7 @@
     python3 -I test_canonical.py [path/to/canonical-vectors.json]
 
 The vectors (docs/public/schemas/canonical-vectors.json) were written by
-hand from RFC 8785; the Go SDK is tested against the same file.
+hand from RFC 8785 and ADR 0013; the Go SDK is tested against the same file.
 """
 
 import importlib.util
@@ -31,6 +31,8 @@ for v in vectors:
             problem = "accepted, want an error containing %r" % v["error"]
         elif got != v["canonical"]:
             problem = "canonical %r, want %r" % (got, v["canonical"])
+        elif gateway.canonical(gateway.contract_form(doc)) != v.get("contract", v["canonical"]):
+            problem = "contract form %r, want %r" % (gateway.canonical(gateway.contract_form(doc)), v.get("contract", v["canonical"]))
         elif gateway.digest(doc) != v["digest"]:
             problem = "digest %s, want %s" % (gateway.digest(doc), v["digest"])
         else:

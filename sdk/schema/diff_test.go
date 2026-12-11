@@ -27,8 +27,8 @@ func TestDiff(t *testing.T) {
 	}{
 		{"identical", func(*Document) {}, nil},
 		{"version bump only", func(d *Document) { d.Link.Version = "1.1.0" }, nil},
-		{"unchanged version", func(d *Document) { d.Resources["widget"].Docs.Summary = "x" },
-			[]string{"info resources.widget.docs", "warning link.version"}},
+		{"unchanged version", func(d *Document) { d.Resources["widget"].Lifecycle.Async = true },
+			[]string{"info resources.widget.lifecycle", "warning link.version"}},
 		{"resource removed", func(d *Document) { delete(d.Resources, "widget"); d.Link.Version = "2.0.0" },
 			[]string{"breaking resources.widget"}},
 		{"breaking without major bump", func(d *Document) { delete(d.Resources, "widget"); d.Link.Version = "1.1.0" },
@@ -151,5 +151,22 @@ func TestDiff(t *testing.T) {
 				t.Errorf("HasBreaking = %v, want %v", !want, want)
 			}
 		})
+	}
+}
+
+// A documentation-only change keeps the contract digest (ADR 0013), so it
+// needs no version bump.
+func TestDiffDocsOnlyNeedsNoVersionBump(t *testing.T) {
+	n := diffDoc()
+	n.Resources["widget"].Docs.Summary = "x"
+	n.Resources["widget"].Attributes["size"].Description = "changed"
+	changes := Diff(diffDoc(), n)
+	if len(changes) == 0 {
+		t.Fatal("documentation changes not reported")
+	}
+	for _, c := range changes {
+		if c.Level != Info {
+			t.Errorf("unexpected %s", c)
+		}
 	}
 }

@@ -196,6 +196,7 @@ func (v *validator) resource(path, id string, r *Resource) {
 			v.add(p, "natural key attribute %q cannot be write-only", name)
 		}
 	}
+	v.keepPrior(path+".attributes", r.Attributes)
 	if r.Lifecycle.ReadAfterWrite != "" {
 		d, err := time.ParseDuration(r.Lifecycle.ReadAfterWrite)
 		if err != nil || d < 0 || d > MaxReadAfterWrite {
@@ -220,6 +221,71 @@ func (v *validator) resource(path, id string, r *Resource) {
 			v.migrationOp(fmt.Sprintf("%s.ops[%d]", p, j), op)
 		}
 	}
+}
+
+// keepPrior checks the unless_changed references of a resource's
+// keep_prior attributes: they name other, non-write-only top-level
+// attributes, without duplicates and without cycles among keep_prior
+// attributes.
+func (v *validator) keepPrior(path string, attrs map[string]*Attribute) {
+	for _, name := range sortedMapKeys(attrs) {
+		a := attrs[name]
+		if a == nil || a.KeepPrior == nil {
+			continue
+		}
+		seen := map[string]bool{}
+		for i, dep := range a.KeepPrior.UnlessChanged {
+			p := fmt.Sprintf("%s.%s.keep_prior.unless_changed[%d]", path, name, i)
+			d, ok := attrs[dep]
+			switch {
+			case seen[dep]:
+				v.add(p, "duplicate attribute %q", dep)
+			case dep == name:
+				v.add(p, "an attribute cannot depend on itself")
+			case !ok || d == nil:
+				v.add(p, "attribute %q is not defined", dep)
+			case d.WriteOnly:
+				v.add(p, "attribute %q is write-only and always null in a plan", dep)
+			}
+			seen[dep] = true
+		}
+	}
+	if KeepPriorOrder(attrs) == nil {
+		v.add(path, "keep_prior unless_changed references form a cycle")
+	}
+}
+
+// KeepPriorOrder returns the names of the keep_prior attributes ordered so
+// that every attribute comes after the keep_prior attributes it lists in
+// unless_changed. It returns nil when the references form a cycle, and an
+// empty, non-nil slice when no attribute keeps its prior value.
+func KeepPriorOrder(attrs map[string]*Attribute) []string {
+	order := []string{}
+	state := map[string]int{} // 0 unvisited, 1 in progress, 2 done
+	var visit func(name string) bool
+	visit = func(name string) bool {
+		switch state[name] {
+		case 1:
+			return false
+		case 2:
+			return true
+		}
+		state[name] = 1
+		for _, dep := range attrs[name].KeepPrior.UnlessChanged {
+			if d := attrs[dep]; d != nil && d.KeepPrior != nil && dep != name && !visit(dep) {
+				return false
+			}
+		}
+		state[name] = 2
+		order = append(order, name)
+		return true
+	}
+	for _, name := range sortedMapKeys(attrs) {
+		if a := attrs[name]; a != nil && a.KeepPrior != nil && !visit(name) {
+			return nil
+		}
+	}
+	return order
 }
 
 func (v *validator) migrationOp(path string, op MigrationOp) {
@@ -367,6 +433,22 @@ func (v *validator) attribute(path string, a *Attribute, ctx attrContext, depth 
 			v.add(path+".write_only", "write-only attributes cannot force replacement, because Terraform never sees the previous value; pair the attribute with a version attribute that does")
 		case a.Type == TypeSet || a.Type == TypeNested:
 			v.add(path+".write_only", "set and nested attributes cannot be write-only")
+		}
+	}
+	if a.KeepPrior != nil {
+		switch {
+		case !ctx.resource:
+			v.add(path+".keep_prior", "is only valid in resources")
+		case ctx.nested:
+			v.add(path+".keep_prior", "only top-level attributes can keep their prior value")
+		case !a.Computed:
+			v.add(path+".keep_prior", "requires a computed attribute: configured values are always planned as configured")
+		case a.Stable:
+			v.add(path+".keep_prior", "is redundant with stable, which already keeps the prior value")
+		case a.Default != nil:
+			v.add(path+".keep_prior", "cannot be combined with a default: a default already makes the planned value known")
+		case a.WriteOnly:
+			v.add(path+".keep_prior", "cannot be combined with write_only")
 		}
 	}
 	if a.ReplaceOnChange && !a.Required && !a.Optional {

@@ -1,5 +1,5 @@
 {
-  "description": "TerraLink canonical JSON (RFC 8785 subset) test vectors. 'input' and 'canonical' are JSON texts; 'digest' is sha256 over the UTF-8 bytes of 'canonical'. Vectors with 'error' must be rejected; the value is a substring of the Go SDK's message.",
+  "description": "TerraLink canonical JSON (RFC 8785 subset) test vectors. 'input' and 'canonical' are JSON texts. 'contract', when present, is the canonical form of the input without its documentation members (ADR 0013); otherwise it equals 'canonical'. 'digest' is sha256 over the UTF-8 bytes of the contract form. Vectors with 'error' must be rejected; the value is a substring of the Go SDK's message.",
   "vectors": [
     {
       "name": "key ordering",
@@ -60,6 +60,27 @@
       "input": "{\"s\":\"\\u001f\\u0000\"}",
       "canonical": "{\"s\":\"\\u001f\\u0000\"}",
       "digest": "sha256:46f3babd6bc68e6d0d28944c68d568cb2df47da081998ba38ef17df5de29d79e"
+    },
+    {
+      "name": "contract form: documentation removed",
+      "input": "{\"format\":\"terralink.schema/v1\",\"link\":{\"id\":\"demo\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"summary\":\"A demo\",\"support\":{\"url\":\"https://example.com\"}},\"protocol\":{\"versions\":[\"1\"]},\"resources\":{\"item\":{\"docs\":{\"summary\":\"An item\"},\"deprecation\":{\"message\":\"Use thing.\"},\"identity\":{\"attributes\":[\"id\"],\"import_id_description\":\"The item ID.\"},\"lifecycle\":{\"update\":true,\"import\":true},\"attributes\":{\"id\":{\"type\":\"string\",\"computed\":true,\"stable\":true,\"description\":\"ID\"},\"mode\":{\"type\":\"string\",\"optional\":true,\"description_md\":\"The *mode*.\",\"example\":\"a\",\"deprecation\":{\"message\":\"Old.\"},\"validators\":{\"one_of\":[\"a\",\"b\"],\"one_of_docs\":{\"a\":\"Mode A.\"}}}}}}}",
+      "canonical": "{\"format\":\"terralink.schema/v1\",\"link\":{\"id\":\"demo\",\"name\":\"Demo\",\"summary\":\"A demo\",\"support\":{\"url\":\"https://example.com\"},\"version\":\"1.0.0\"},\"protocol\":{\"versions\":[\"1\"]},\"resources\":{\"item\":{\"attributes\":{\"id\":{\"computed\":true,\"description\":\"ID\",\"stable\":true,\"type\":\"string\"},\"mode\":{\"deprecation\":{\"message\":\"Old.\"},\"description_md\":\"The *mode*.\",\"example\":\"a\",\"optional\":true,\"type\":\"string\",\"validators\":{\"one_of\":[\"a\",\"b\"],\"one_of_docs\":{\"a\":\"Mode A.\"}}}},\"deprecation\":{\"message\":\"Use thing.\"},\"docs\":{\"summary\":\"An item\"},\"identity\":{\"attributes\":[\"id\"],\"import_id_description\":\"The item ID.\"},\"lifecycle\":{\"import\":true,\"update\":true}}}}",
+      "contract": "{\"format\":\"terralink.schema/v1\",\"link\":{\"id\":\"demo\",\"support\":{\"url\":\"https://example.com\"},\"version\":\"1.0.0\"},\"protocol\":{\"versions\":[\"1\"]},\"resources\":{\"item\":{\"attributes\":{\"id\":{\"computed\":true,\"stable\":true,\"type\":\"string\"},\"mode\":{\"optional\":true,\"type\":\"string\",\"validators\":{\"one_of\":[\"a\",\"b\"]}}},\"identity\":{\"attributes\":[\"id\"]},\"lifecycle\":{\"import\":true,\"update\":true}}}}",
+      "digest": "sha256:c3f87b9a86cf932ff08ba95c2ab27e8b7d97205f0cd0e5d44613bc954505770c"
+    },
+    {
+      "name": "contract form: other documentation, same digest",
+      "input": "{\"format\":\"terralink.schema/v1\",\"link\":{\"id\":\"demo\",\"name\":\"Demo Link\",\"version\":\"1.0.0\"},\"protocol\":{\"versions\":[\"1\"]},\"resources\":{\"item\":{\"identity\":{\"attributes\":[\"id\"]},\"lifecycle\":{\"update\":true,\"import\":true},\"attributes\":{\"id\":{\"type\":\"string\",\"computed\":true,\"stable\":true,\"description\":\"The ID.\"},\"mode\":{\"type\":\"string\",\"optional\":true,\"validators\":{\"one_of\":[\"a\",\"b\"]}}}}}}",
+      "canonical": "{\"format\":\"terralink.schema/v1\",\"link\":{\"id\":\"demo\",\"name\":\"Demo Link\",\"version\":\"1.0.0\"},\"protocol\":{\"versions\":[\"1\"]},\"resources\":{\"item\":{\"attributes\":{\"id\":{\"computed\":true,\"description\":\"The ID.\",\"stable\":true,\"type\":\"string\"},\"mode\":{\"optional\":true,\"type\":\"string\",\"validators\":{\"one_of\":[\"a\",\"b\"]}}},\"identity\":{\"attributes\":[\"id\"]},\"lifecycle\":{\"import\":true,\"update\":true}}}}",
+      "contract": "{\"format\":\"terralink.schema/v1\",\"link\":{\"id\":\"demo\",\"version\":\"1.0.0\"},\"protocol\":{\"versions\":[\"1\"]},\"resources\":{\"item\":{\"attributes\":{\"id\":{\"computed\":true,\"stable\":true,\"type\":\"string\"},\"mode\":{\"optional\":true,\"type\":\"string\",\"validators\":{\"one_of\":[\"a\",\"b\"]}}},\"identity\":{\"attributes\":[\"id\"]},\"lifecycle\":{\"import\":true,\"update\":true}}}}",
+      "digest": "sha256:a66688a3897e9bba0ab9a266983903c1422a312f3b272fe433dbcdceb82ddb2f"
+    },
+    {
+      "name": "contract form: removal is positional",
+      "input": "{\"link\":{\"id\":\"x\",\"version\":\"1.0.0\",\"name\":\"X\"},\"resources\":{\"t\":{\"removed\":{\"message\":\"Gone.\",\"since\":\"2.0.0\"},\"attributes\":{\"description\":{\"type\":\"string\",\"required\":true,\"description\":\"An attribute named description.\"},\"rules\":{\"type\":\"nested\",\"nesting\":\"list\",\"optional\":true,\"attributes\":{\"docs\":{\"type\":\"string\",\"optional\":true,\"example\":\"e\"}}}}}},\"data_sources\":{\"d\":{\"docs\":{\"category\":\"c\"},\"attributes\":{\"id\":{\"type\":\"string\",\"required\":true,\"description\":\"x\"}}}}}",
+      "canonical": "{\"data_sources\":{\"d\":{\"attributes\":{\"id\":{\"description\":\"x\",\"required\":true,\"type\":\"string\"}},\"docs\":{\"category\":\"c\"}}},\"link\":{\"id\":\"x\",\"name\":\"X\",\"version\":\"1.0.0\"},\"resources\":{\"t\":{\"attributes\":{\"description\":{\"description\":\"An attribute named description.\",\"required\":true,\"type\":\"string\"},\"rules\":{\"attributes\":{\"docs\":{\"example\":\"e\",\"optional\":true,\"type\":\"string\"}},\"nesting\":\"list\",\"optional\":true,\"type\":\"nested\"}},\"removed\":{\"message\":\"Gone.\",\"since\":\"2.0.0\"}}}}",
+      "contract": "{\"data_sources\":{\"d\":{\"attributes\":{\"id\":{\"required\":true,\"type\":\"string\"}}}},\"link\":{\"id\":\"x\",\"version\":\"1.0.0\"},\"resources\":{\"t\":{\"attributes\":{\"description\":{\"required\":true,\"type\":\"string\"},\"rules\":{\"attributes\":{\"docs\":{\"optional\":true,\"type\":\"string\"}},\"nesting\":\"list\",\"optional\":true,\"type\":\"nested\"}},\"removed\":{}}}}",
+      "digest": "sha256:49a916413663fa6ab1a2b41a7f6af30bb59cc8beff060d06d6ba4a519917958f"
     },
     {
       "name": "duplicate key",

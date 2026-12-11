@@ -22,7 +22,7 @@ func TestJSONSchemaMatchesGoTypes(t *testing.T) {
 	}
 	for _, typ := range []any{Document{}, LinkInfo{}, Support{}, ProtocolInfo{}, Docs{}, Example{}, Note{}, Deprecation{},
 		Resource{}, Removed{}, Identity{}, Lifecycle{}, DataSource{}, Migration{}, MigrationOp{}, RenameOp{}, DropOp{},
-		SetDefaultOp{}, TypeSpec{}, Attribute{}, Validators{}} {
+		SetDefaultOp{}, TypeSpec{}, Attribute{}, KeepPrior{}, Validators{}} {
 		rt := reflect.TypeOf(typ)
 		def, ok := js.Defs[rt.Name()]
 		if !ok {

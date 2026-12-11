@@ -15,7 +15,7 @@ The Go SDK is a convenience, not a requirement. Protocol v1 is plain HTTP and JS
 ## What you need to build
 
 1. **A definition document** that describes your resources. Write it by hand, generate it from your own models, or produce it with any tool. It must validate against the [schema format](./schema.md). Check it with `terralink validate`.
-2. **The contract digest.** This is SHA-256 over the document's [canonical form](../reference/canonical-json.md). Compute it at startup and check it against the [test vectors](/schemas/canonical-vectors.json).
+2. **The contract digest.** This is SHA-256 over the canonical form of the document without its documentation (the [contract form](../reference/canonical-json.md#contract-form)). Compute it at startup and check it against the [test vectors](/schemas/canonical-vectors.json).
 3. **The endpoints**, mounted wherever you like:
 
 | Endpoint | Required? |
@@ -42,10 +42,13 @@ def canonical(v):
     return json.dumps(v, ensure_ascii=False)  # str, int, true/false/null
 
 def digest(doc):
-    return "sha256:" + hashlib.sha256(canonical(doc).encode("utf-8")).hexdigest()
+    # contract_form removes the documentation members listed in the spec
+    return "sha256:" + hashlib.sha256(canonical(contract_form(doc)).encode("utf-8")).hexdigest()
 ```
 
-Input documents must also follow the [accepted-input rules](../reference/canonical-json.md#accepted-input): no duplicate keys, integers within ±(2^53−1), no unpaired surrogates, limits on depth and size. The vectors cover each rule. If your digest for Foo Link's definition is `sha256:0ea55008…b532`, you have it right.
+The digest covers the [contract form](../reference/canonical-json.md#contract-form): the document without its documentation members, removed by position. The Python example's `contract_form` is about 40 lines.
+
+Input documents must also follow the [accepted-input rules](../reference/canonical-json.md#accepted-input): no duplicate keys, integers within ±(2^53−1), no unpaired surrogates, limits on depth and size. The vectors cover each rule. If your digest for Foo Link's definition is `sha256:243c2fdb…eb1b`, you have it right.
 
 ## A walk through the protocol
 
@@ -58,11 +61,11 @@ Each provider configuration starts with a handshake that names the exact contrac
 ```http
 POST /terralink/v1/links/foo/handshake
 
-{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:0ea55008…b532"}}
+{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:243c2fdb…eb1b"}}
 ```
 
 ```json
-{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:0ea55008…b532"}}
+{"protocol": "1", "contract": {"link": "foo", "version": "1.0.0", "digest": "sha256:243c2fdb…eb1b"}}
 ```
 
 If you do not serve that contract, answer `409` and list what you do serve. The provider never switches contracts at runtime. It shows your message to the user:
@@ -70,7 +73,7 @@ If you do not serve that contract, answer `409` and list what you do serve. The 
 ```json
 {"diagnostics": [{"severity": "error", "code": "incompatible_contract",
   "summary": "Link \"foo\" contract sha256:0000… is not served by this gateway",
-  "detail": "Served contracts: 1.0.0 (sha256:0ea55008…b532)."}]}
+  "detail": "Served contracts: 1.0.0 (sha256:243c2fdb…eb1b)."}]}
 ```
 
 ### Create

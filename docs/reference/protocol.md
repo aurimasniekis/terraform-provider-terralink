@@ -51,7 +51,7 @@ All paths are relative to the `endpoint` configured in the provider block. A gat
   "links": {
     "foo": {
       "name": "Foo Link",
-      "contracts": [{ "version": "1.0.0", "digest": "sha256:0ea5…" }]
+      "contracts": [{ "version": "1.0.0", "digest": "sha256:243c…" }]
     }
   }
 }

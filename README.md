@@ -59,7 +59,7 @@ http.ListenAndServe(":8080", yourAuth(gateway.MustNew([]*link.Frozen{frozen})))
 # terralink.hcl: which Links this project uses, and where their definitions come from
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
+  digest = "sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4"
 }
 ```
 

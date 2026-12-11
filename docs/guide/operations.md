@@ -43,6 +43,20 @@ HCP Terraform, Terraform Enterprise and Atlantis upload or check out the working
 
 The [Upgrading](upgrading.md) guide covers state migrations and saved plans.
 
+## Resources that only detach
+
+Some resource types adopt an object that exists independently, such as an attachment or an ownership record, and their delete only removes that link. Their definition declares `lifecycle.detach_on_delete`, their reference page says so, and every plan that destroys or replaces one warns:
+
+```text
+Warning: Destroying tl_foo_attachment only detaches it
+
+Foo Link declares that deleting a tl_foo_attachment removes only Terraform's management of it. The object itself remains in Foo Link after destroy.
+```
+
+A plan that replaces the resource warns the same way (`Replacing tl_foo_attachment only detaches the old object`): the old object remains in the service, and a new one is created.
+
+Destroy then succeeds and removes the resource from state, and a replacement removes the old one from state. Clean up the object in the service yourself if you no longer need it.
+
 ## Logging
 
 TerraLink writes to Terraform's provider log. Use `TF_LOG_PROVIDER=INFO`, or `DEBUG` for more detail, and `TF_LOG_PATH` to write to a file. At `INFO` it logs:

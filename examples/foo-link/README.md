@@ -82,14 +82,14 @@ Expected output (IDs and times differ):
       + tags               = {
           + "team" = "platform"
         }
-      + terralink_contract = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
+      + terralink_contract = "sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4"
       + token              = (sensitive value)
     }
 ...
 Warning: TerraLink: Link "foo" is not pinned
 
 Link "foo" is not pinned. Fetched version 1.0.0 with digest
-sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532 from
+sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4 from
 http://127.0.0.1:8080/terralink/v1/links/foo/schema and recorded it in
 .terralink.cache. ...
 

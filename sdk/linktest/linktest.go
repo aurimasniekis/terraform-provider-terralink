@@ -17,6 +17,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,7 +81,8 @@ func (h *Harness) request(cfg, planned, prior map[string]any, unknown []string, 
 // Plan computes the planned state for config (and optional prior state) the
 // way the TerraLink provider does: configured values win, defaults fill
 // unset optional+computed attributes, stable computed values are carried
-// over from prior state, and other computed values become unknown.
+// over from prior state, keep_prior values too while their unless_changed
+// attributes are unchanged, and other computed values become unknown.
 func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (planned map[string]any, unknown []string) {
 	h.t.Helper()
 	r := h.resource(typeID)
@@ -103,7 +105,31 @@ func (h *Harness) Plan(typeID string, config map[string]any, prior *State) (plan
 			planned[name] = nil
 		}
 	}
+	if prior != nil {
+		unknown = keepPrior(r, config, planned, prior.Values, unknown)
+	}
 	return planned, unknown
+}
+
+// keepPrior applies keep_prior to an update plan, in dependency order: an
+// unconfigured, unknown keep_prior attribute takes its prior value when
+// every unless_changed attribute is known and equal to its prior value.
+func keepPrior(r *schema.Resource, config, planned, prior map[string]any, unknown []string) []string {
+	isUnknown := func(name string) bool { return slices.Contains(unknown, "/"+name) }
+outer:
+	for _, name := range schema.KeepPriorOrder(r.Attributes) {
+		if v, set := config[name]; (set && v != nil) || !isUnknown(name) {
+			continue
+		}
+		for _, dep := range r.Attributes[name].KeepPrior.UnlessChanged {
+			if isUnknown(dep) || !jsonEqual(planned[dep], prior[dep]) {
+				continue outer
+			}
+		}
+		planned[name] = prior[name]
+		unknown = slices.DeleteFunc(unknown, func(p string) bool { return p == "/"+name })
+	}
+	return unknown
 }
 
 // sameConfig reports whether the configurable values that would be planned

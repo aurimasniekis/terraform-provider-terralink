@@ -6,7 +6,7 @@ Deploys services on the platform.
 |---|---|
 | Link ID | `platform` |
 | Version | 1.0.0 |
-| Contract digest | `sha256:40b5145b6278938a0f70466ccdeb027c5e0cde4e0f0854ab7add9d06914da3be` |
+| Contract digest | `sha256:9fe6e679f69ec227a7b5950dec09bc713cc7a77f5f0331df3e7883c83013bd15` |
 | Protocol | 1 |
 
 ## Setup

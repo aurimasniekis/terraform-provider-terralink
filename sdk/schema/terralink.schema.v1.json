@@ -144,7 +144,8 @@
         "idempotent_create": { "type": "boolean" },
         "natural_key": { "type": "array", "items": { "$ref": "#/$defs/AttributeName" }, "description": "See the schema reference." },
         "read_after_write": { "type": "string", "description": "See the schema reference." },
-        "async": { "type": "boolean", "description": "See the schema reference." }
+        "async": { "type": "boolean", "description": "See the schema reference." },
+        "detach_on_delete": { "type": "boolean", "description": "Delete only detaches: the underlying object remains, and a read after delete may still find it." }
       }
     },
     "DataSource": {
@@ -221,6 +222,14 @@
         { "if": { "properties": { "type": { "const": "object" } } }, "then": { "required": ["fields"] } }
       ]
     },
+    "KeepPrior": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Keep the prior state value at plan time while the attribute is not configured. Top-level computed resource attributes only.",
+      "properties": {
+        "unless_changed": { "type": "array", "items": { "$ref": "#/$defs/AttributeName" }, "uniqueItems": true, "description": "Leave the value unknown while any of these top-level attributes changes." }
+      }
+    },
     "Attribute": {
       "type": "object",
       "additionalProperties": false,
@@ -235,6 +244,7 @@
         "optional": { "type": "boolean" },
         "computed": { "type": "boolean" },
         "stable": { "type": "boolean" },
+        "keep_prior": { "$ref": "#/$defs/KeepPrior" },
         "sensitive": { "type": "boolean" },
         "write_only": { "type": "boolean", "description": "Configuration-only value (Terraform 1.11+): sent to the gateway on create and update, never stored in plan or state." },
         "replace_on_change": { "type": "boolean" },

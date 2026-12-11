@@ -31,6 +31,8 @@ const adrs = [
   ['0009-write-retries', 'Write retries'],
   ['0010-async-and-recovery', 'Async operations and recovery'],
   ['0011-newer-terraform-features', 'Newer Terraform features'],
+  ['0012-prior-values-secrets-versions-detach', 'Prior values, secrets, versions, detach'],
+  ['0013-digest-excludes-docs', 'Digest excludes documentation'],
 ].map(([file, text]) => ({ text: `${file.slice(0, 4)}: ${text}`, link: `/architecture/adr/${file}` }))
 
 // Classifies one line of Terraform plan or diagnostic output. Order matters:

@@ -26,8 +26,8 @@ terralink validate foo.schema.json platform.schema.json
 ```
 
 ```text
-foo.schema.json: ok: foo 1.0.0 (1 resources, 1 data sources) sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532
-platform.schema.json: ok: platform 1.0.0 (1 resources, 1 data sources) sha256:40b5145b6278938a0f70466ccdeb027c5e0cde4e0f0854ab7add9d06914da3be
+foo.schema.json: ok: foo 1.0.0 (1 resources, 1 data sources) sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4
+platform.schema.json: ok: platform 1.0.0 (1 resources, 1 data sources) sha256:9fe6e679f69ec227a7b5950dec09bc713cc7a77f5f0331df3e7883c83013bd15
 ```
 
 Problems are listed one per line, with their JSON path. These include:
@@ -47,7 +47,7 @@ terralink diff foo-1.0.0.json foo-2.0.0.json
 ```
 
 ```text
-foo 1.0.0 (sha256:0ea55008132c…) → 2.0.0 (sha256:4da7c72c997a…)
+foo 1.0.0 (sha256:243c2fdb193e…) → 2.0.0 (sha256:4da7c72c997a…)
 
 BREAKING resources.widget.attributes.tags: removed; configurations that set it and references to it fail
 WARNING  resources.widget.attributes.region.validators: validation tightened: existing configurations may no longer validate

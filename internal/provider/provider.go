@@ -22,6 +22,7 @@ import (
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/client"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/snapshot"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/protocol"
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
 // DefaultOperationTimeout bounds waiting for asynchronous operations.
@@ -302,6 +303,7 @@ func buildTypes(snap *snapshot.Snapshot, address string) ([]*resourceType, []*da
 			rt := &resourceType{
 				link: l, typeID: typeID, typeName: snap.TypeName(id, typeID), def: def, fw: fw,
 				tfType: fw.Type().TerraformType(context.Background()), address: address,
+				keepPrior: schema.KeepPriorOrder(def.Attributes),
 			}
 			rt.identitySchema, rt.identityType, rt.hasIdentity = buildIdentity(def)
 			res = append(res, rt)

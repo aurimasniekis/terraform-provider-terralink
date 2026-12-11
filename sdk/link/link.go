@@ -246,7 +246,9 @@ func (f *Frozen) Contract() protocol.Contract {
 // Document returns a deep copy of the schema document.
 func (f *Frozen) Document() *schema.Document { return f.parsed.Document.Clone() }
 
-// Canonical returns a copy of the RFC 8785 canonical bytes (what the digest covers).
+// Canonical returns a copy of the RFC 8785 canonical bytes of the whole
+// document. The digest covers its contract form, without documentation
+// (see schema.ContractForm).
 func (f *Frozen) Canonical() []byte { return append([]byte(nil), f.parsed.Canonical...) }
 
 // Pretty returns the deterministic export form of the schema document.

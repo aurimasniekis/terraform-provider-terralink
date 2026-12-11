@@ -101,7 +101,7 @@ http.ListenAndServe(":8080", yourAuth(g))
 # terralink.hcl: where the definitions come from
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:0ea55008132c6623c100ed63ec910b106…"
+  digest = "sha256:243c2fdb193ed3fad119790abcdceb846…"
 }
 ```
 

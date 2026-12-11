@@ -17,9 +17,9 @@ Links are named after their service: *Foo Link*, *Platform Link*, *DNS Link*. In
 
 ## Contract and digest
 
-A Link's **contract** is its exact definition document. It is identified by its **digest**: `sha256:` followed by the SHA-256 of the document's [canonical form](../reference/canonical-json.md) (RFC 8785 JSON canonicalization).
+A Link's **contract** is its exact definition document. It is identified by its **digest**: `sha256:` followed by the SHA-256 of the canonical form of the document without its documentation (its [contract form](../reference/canonical-json.md#contract-form), RFC 8785 JSON canonicalization).
 
-- **Any** change to the document is a new contract with a new digest, including a documentation change. The Link's `version` field is for humans; the digest is what TerraLink checks.
+- Any change to types, attributes, flags, validators, defaults, identity, lifecycle or migrations is a new contract with a new digest. Descriptions, examples and deprecation messages are not part of it ([ADR 0013](../architecture/adr/0013-digest-excludes-docs.md)), so a documentation fix keeps the digest. The Link's `version` field is part of the contract; the digest is what TerraLink checks.
 - The same document produces the same digest in every language. The canonical form is specified, and test vectors are published.
 - A gateway can serve several contracts at once, so projects can upgrade at their own pace.
 
@@ -43,7 +43,7 @@ The project file that lists **which** Links a Terraform project uses and **where
 ```hcl
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
+  digest = "sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4"
 }
 ```
 

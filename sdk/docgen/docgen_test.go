@@ -129,6 +129,33 @@ func TestIdentityDocumentedOnlyWhenImmutable(t *testing.T) {
 	}
 }
 
+func TestKeepPriorAndDetachDocumented(t *testing.T) {
+	d := doc()
+	r := d.Resources["thing"]
+	r.Lifecycle.DetachOnDelete = true
+	r.Attributes["tier"] = &schema.Attribute{Type: schema.TypeString, Optional: true, Computed: true, KeepPrior: &schema.KeepPrior{}}
+	r.Attributes["slug"] = &schema.Attribute{Type: schema.TypeString, Computed: true, KeepPrior: &schema.KeepPrior{UnlessChanged: []string{"name"}}}
+	pages, err := docgen.Render(parse(t, d), docgen.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page string
+	for _, p := range pages {
+		if p.Path == "resources/thing.md" {
+			page = string(p.Content)
+		}
+	}
+	for _, want := range []string{
+		"Keeps its previous value unless configured.",
+		"Keeps its previous value when the resource changes; it is recomputed when `name` changes.",
+		"Destroying this resource only detaches it",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q:\n%s", want, page)
+		}
+	}
+}
+
 func keys(m map[string]string) []string {
 	var out []string
 	for k := range m {

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -272,10 +273,23 @@ func TestCorruptCache(t *testing.T) {
 	mustLoad(t, dir, env{})
 	cachePath := filepath.Join(dir, cache.FileName)
 
-	// Tamper with the embedded document: the digest no longer matches.
+	// Documentation is not part of the contract (ADR 0013): editing it
+	// keeps the digest, and the edited text is used.
 	b, _ := os.ReadFile(cachePath)
-	tampered := strings.Replace(string(b), `"Display name, unique per region."`, `"tampered"`, 1)
-	if tampered == string(b) {
+	docsOnly := strings.Replace(string(b), `"Display name, unique per region."`, `"edited"`, 1)
+	if docsOnly == string(b) {
+		t.Fatal("documentation target not found")
+	}
+	if err := os.WriteFile(cachePath, []byte(docsOnly), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := load(t, dir, env{snapshot.EnvOffline: "1"}); err != nil || digestOf(t, s) != v1.Digest() {
+		t.Fatalf("offline with documentation-only edit: %v", err)
+	}
+
+	// Tamper with the contract: the digest no longer matches.
+	tampered := regexp.MustCompile(`("sensitive"\s*:\s*)true`).ReplaceAllString(docsOnly, "${1}false")
+	if tampered == docsOnly {
 		t.Fatal("tamper target not found")
 	}
 	if err := os.WriteFile(cachePath, []byte(tampered), 0o644); err != nil {

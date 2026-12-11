@@ -37,6 +37,10 @@ type resourceType struct {
 	tfType   tftypes.Type
 	address  string
 
+	// keepPrior lists the keep_prior attributes in unless_changed
+	// dependency order (ADR 0012).
+	keepPrior []string
+
 	hasIdentity    bool
 	identitySchema identityschema.Schema
 	identityType   tftypes.Object
@@ -104,10 +108,15 @@ func (r *linkResource) ready(diags *diag.Diagnostics) bool {
 
 func (r *linkResource) opName(op string) string { return op + " " + r.rt.typeName }
 
-// ModifyPlan maintains the terralink_contract attribute and blocks writes
-// to removed types.
+// ModifyPlan keeps prior values of keep_prior attributes, maintains the
+// terralink_contract attribute and blocks writes to removed types.
 func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
+		if r.rt.def.Lifecycle.DetachOnDelete && !req.State.Raw.IsNull() {
+			resp.Diagnostics.AddWarning(fmt.Sprintf("Destroying %s only detaches it", r.rt.typeName),
+				fmt.Sprintf("%s declares that deleting a %s removes only Terraform's management of it. The object itself remains in %s after destroy.",
+					r.rt.link.Name(), r.rt.typeName, r.rt.link.Name()))
+		}
 		return // destroy
 	}
 	if r.rt.def.Removed != nil {
@@ -115,20 +124,145 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 			r.rt.def.Removed.Message+"\n\nExisting instances can only be destroyed (remove the resource block) or forgotten with terraform state rm / a removed block.")
 		return
 	}
+	plan := req.Plan.Raw
+	if !req.State.Raw.IsNull() && len(r.rt.keepPrior) > 0 {
+		var err error
+		if plan, err = r.keepPrior(req.Config.Raw, plan, req.State.Raw); err != nil {
+			resp.Diagnostics.AddError("Internal error planning "+r.rt.typeName, err.Error())
+			return
+		}
+	}
+	if r.rt.def.Lifecycle.DetachOnDelete && !req.State.Raw.IsNull() && r.replaces(plan, req.State.Raw) {
+		resp.Diagnostics.AddWarning(fmt.Sprintf("Replacing %s only detaches the old object", r.rt.typeName),
+			fmt.Sprintf("%s declares that deleting a %s removes only Terraform's management of it. Replacing it detaches the old object, which remains in %s, and then creates a new one.",
+				r.rt.link.Name(), r.rt.typeName, r.rt.link.Name()))
+	}
 	contract := r.rt.link.Digest()
-	if !req.State.Raw.IsNull() && sameExceptContract(req.Plan.Raw, req.State.Raw) {
+	if !req.State.Raw.IsNull() && sameExceptContract(plan, req.State.Raw) {
 		if prior, ok := getAttr(req.State.Raw, ContractAttribute); ok && prior.IsKnown() && !prior.IsNull() {
 			var s string
 			_ = prior.As(&s)
 			contract = s
 		}
 	}
-	newPlan, err := withAttr(req.Plan.Raw, ContractAttribute, tftypes.NewValue(tftypes.String, contract))
+	newPlan, err := withAttr(plan, ContractAttribute, tftypes.NewValue(tftypes.String, contract))
 	if err != nil {
 		resp.Diagnostics.AddError("Internal error planning "+r.rt.typeName, err.Error())
 		return
 	}
 	resp.Plan.Raw = newPlan
+}
+
+// replaces reports whether the final plan changes, to a fully known value,
+// an attribute (or nested attribute) that forces replacement: any
+// configurable attribute when the type has no update, else those declared
+// replace_on_change. The comparison runs at the exact attribute path, after
+// keep_prior, so an unchanged or kept value does not count.
+func (r *linkResource) replaces(plan, state tftypes.Value) bool {
+	var pm, sm map[string]tftypes.Value
+	if plan.As(&pm) != nil || state.As(&sm) != nil {
+		return false
+	}
+	forceAll := !r.rt.def.Lifecycle.Update
+	for name, a := range r.rt.def.Attributes {
+		if attrForcesReplace(a, forceAll, pm[name], sm[name]) {
+			return true
+		}
+	}
+	return false
+}
+
+func attrForcesReplace(a *schema.Attribute, forceAll bool, pv, sv tftypes.Value) bool {
+	if a.ReplaceOnChange || (forceAll && (a.Required || a.Optional)) {
+		return pv.IsFullyKnown() && !pv.Equal(sv)
+	}
+	if len(a.Attributes) == 0 || !pv.IsFullyKnown() || pv.IsNull() || sv.IsNull() || !sv.IsFullyKnown() {
+		return false
+	}
+	switch a.Nesting {
+	case schema.NestingSingle:
+		var pm, sm map[string]tftypes.Value
+		if pv.As(&pm) != nil || sv.As(&sm) != nil {
+			return false
+		}
+		for n, c := range a.Attributes {
+			if attrForcesReplace(c, forceAll, pm[n], sm[n]) {
+				return true
+			}
+		}
+	case schema.NestingList:
+		var pl, sl []tftypes.Value
+		if pv.As(&pl) != nil || sv.As(&sl) != nil || len(pl) != len(sl) {
+			return false
+		}
+		for i := range pl {
+			if attrForcesReplace(&schema.Attribute{Attributes: a.Attributes, Nesting: schema.NestingSingle}, forceAll, pl[i], sl[i]) {
+				return true
+			}
+		}
+	case schema.NestingMap:
+		var pm, sm map[string]tftypes.Value
+		if pv.As(&pm) != nil || sv.As(&sm) != nil {
+			return false
+		}
+		for k, e := range pm {
+			if o, ok := sm[k]; ok && attrForcesReplace(&schema.Attribute{Attributes: a.Attributes, Nesting: schema.NestingSingle}, forceAll, e, o) {
+				return true
+			}
+		}
+	case schema.NestingSet:
+		// Elements have no stable path: any child that forces replacement
+		// makes the whole set compare.
+		for _, c := range a.Attributes {
+			if c.ReplaceOnChange || (forceAll && (c.Required || c.Optional)) {
+				return !pv.Equal(sv)
+			}
+		}
+	}
+	return false
+}
+
+// keepPrior applies keep_prior to an update plan (ADR 0012). In dependency
+// order, an unconfigured keep_prior attribute whose planned value is unknown
+// takes its prior value, provided every unless_changed attribute is fully
+// known and equal to its prior value. Create and destroy never get here, and
+// Terraform re-plans the create half of a replacement with a null prior.
+func (r *linkResource) keepPrior(config, plan, state tftypes.Value) (tftypes.Value, error) {
+	var cm, pm, sm map[string]tftypes.Value
+	if err := config.As(&cm); err != nil {
+		return plan, err
+	}
+	if err := plan.As(&pm); err != nil {
+		return plan, err
+	}
+	if err := state.As(&sm); err != nil {
+		return plan, err
+	}
+	changed := false
+outer:
+	for _, name := range r.rt.keepPrior {
+		if cv, ok := cm[name]; !ok || !cv.IsNull() {
+			continue // configured (or unknown in configuration): the configuration wins
+		}
+		if pv, ok := pm[name]; !ok || pv.IsKnown() {
+			continue // nothing to keep
+		}
+		prior, ok := sm[name]
+		if !ok || !prior.IsFullyKnown() {
+			continue
+		}
+		for _, dep := range r.rt.def.Attributes[name].KeepPrior.UnlessChanged {
+			if !pm[dep].IsFullyKnown() || !pm[dep].Equal(sm[dep]) {
+				continue outer
+			}
+		}
+		pm[name] = prior
+		changed = true
+	}
+	if !changed {
+		return plan, nil
+	}
+	return tftypes.NewValue(plan.Type(), pm), nil
 }
 
 // sameExceptContract reports whether plan equals state on every attribute
@@ -606,6 +740,12 @@ func addClientError(diags *diag.Diagnostics, base path.Path, summary string, err
 		}
 		detail += ctxInfo + ref
 		p, hasPath := pointerToPath(base, attrs, d.Path)
+		if hasPath && d.Code == protocol.CodeContractViolation && !p.Equal(base) {
+			// Terraform can only point at configured attributes, so name
+			// the attribute in the text too (a kept or computed value is
+			// often not in the configuration).
+			detail = "Attribute: " + p.String() + "\n" + detail
+		}
 		s := summary + ": " + d.Summary
 		switch {
 		case d.Severity == protocol.SeverityWarning && hasPath:

@@ -20,10 +20,10 @@ On the first `terraform plan`, the provider fetches the definition, validates it
 Warning: TerraLink: Link "foo" is not pinned
 
 Link "foo" is not pinned. Fetched version 1.0.0 with digest
-sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532 from
+sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4 from
 https://foo.example.com/terralink/v1/links/foo/schema and recorded it in
 .terralink.cache. To pin it explicitly, add digest =
-"sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532" to
+"sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4" to
 the link block in terralink.hcl.
 ```
 
@@ -36,7 +36,7 @@ Copy the digest into `terralink.hcl`:
 ```hcl
 link "foo" {
   source = "https://foo.example.com/terralink/v1/links/foo/schema"
-  digest = "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532"
+  digest = "sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4"
 }
 ```
 
@@ -57,7 +57,7 @@ The cache is a plain JSON file next to `terralink.hcl`. For each URL-sourced Lin
   "format": "terralink.cache/v1",
   "links": {
     "foo": {
-      "digest": "sha256:0ea55008132c6623c100ed63ec910b106f2344496136defbaad869d6dd4cb532",
+      "digest": "sha256:ed7550c47c2758e78bd6b385358f236efc57eda65f96a877a84fc030d4a5cfa4",
       "document": { "…": "the full Link definition" },
       "fingerprint": "sha256:65029b1e711fdd5356a1fde34b33fdffb4b8dc4d0e90e1ed963dd063e9cf06ee",
       "source": "https://foo.example.com/terralink/v1/links/foo/schema",
@@ -94,7 +94,7 @@ If the gateway stops serving your contract, operations fail with a clear `incomp
    ```
 
    ```text
-   foo 1.0.0 (sha256:0ea55008132c…) → 1.1.0 (sha256:038edd6688b4…)
+   foo 1.0.0 (sha256:243c2fdb193e…) → 1.1.0 (sha256:038edd6688b4…)
 
    WARNING  resources.widget.attributes.region.validators: validation tightened: existing configurations may no longer validate
    INFO     resources.widget.attributes.owner: attribute added

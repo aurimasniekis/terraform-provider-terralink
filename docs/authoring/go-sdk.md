@@ -96,7 +96,7 @@ func (h *Jobs) Poll(ctx context.Context, req *link.PollRequest) (*link.PollRespo
 
 ### Revisions and other patterns
 
-For services that guard updates with a revision or `If-Match`, free-form JSON attributes and mounting under a path prefix, see [Patterns](./patterns.md).
+For services that guard updates with a revision or `If-Match`, free-form JSON attributes, mounting under a path prefix, service defaults, secrets the service returns once (`link.CarryPrior`) and version-driven actions (`link.VersionChanged`), see [Patterns](./patterns.md).
 
 ### Natural keys
 
@@ -167,7 +167,7 @@ h.Delete("widget", state)
 
 See [Evolving a Link](./evolving.md) for the full guide. In short:
 
-- A contract is identified by its digest. **Any** change to the document, including documentation, is a new contract. Bump `Version` accordingly.
+- A contract is identified by its digest. Any change to types, attributes or behaviour is a new contract; a change to documentation only (descriptions, examples, deprecation messages) is not. Bump `Version` accordingly.
 - Projects keep using the contract recorded in their `.terralink.cache` or pin until they deliberately adopt the new one. A gateway can serve several contracts at once: pass every supported `*link.Frozen` to `gateway.New`.
 - Never delete a type that users may still have in state. Mark it `Removed` first. Terraform cannot read state for a type that no longer exists.
 - For incompatible attribute changes, bump `SchemaVersion` and declare `Migrations` (rename, drop, set_default).

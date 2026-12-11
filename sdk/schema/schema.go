@@ -5,7 +5,9 @@
 // A Document is plain data. It can be built in Go (see Builder in package
 // link), parsed from JSON with Parse, validated with Validate, and
 // serialized deterministically with Canonical / Pretty. The contract digest
-// of a Document is the SHA-256 of its RFC 8785 (JCS) canonical JSON form.
+// of a Document is the SHA-256 of the RFC 8785 (JCS) canonical JSON form of
+// its contract form: the document without its documentation members
+// (ADR 0013, see ContractForm).
 package schema
 
 // FormatV1 is the only supported document format identifier.
@@ -156,6 +158,10 @@ type Lifecycle struct {
 	ReadAfterWrite string `json:"read_after_write,omitempty"`
 	// Async is true when operations may return a pending operation to poll.
 	Async bool `json:"async,omitempty"`
+	// DetachOnDelete is true when delete only removes TerraLink's management
+	// (a link, an attachment, an ownership record) and the underlying
+	// object remains, so a read after delete may still find it.
+	DetachOnDelete bool `json:"detach_on_delete,omitempty"`
 }
 
 // DataSource defines a read-only lookup.
