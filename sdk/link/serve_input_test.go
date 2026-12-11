@@ -64,6 +64,28 @@ func TestMistypedInputIsInvalidArgument(t *testing.T) {
 	}
 }
 
+func TestAuthErrorHelpers(t *testing.T) {
+	for _, c := range []struct {
+		err    *link.Error
+		code   string
+		status int
+	}{
+		{link.PermissionDenied("no access to %s", "x"), protocol.CodePermissionDenied, 403},
+		{link.Unauthenticated("token expired"), protocol.CodeUnauthenticated, 401},
+	} {
+		d, pe := link.AsProtocolError(c.err)
+		if c.err.Code != c.code || d.Code != c.code || pe.Code != c.code {
+			t.Errorf("%s: got %+v %+v", c.code, d, pe)
+		}
+		if got := protocol.StatusForCode(pe.Code); got != c.status {
+			t.Errorf("%s: status %d, want %d", c.code, got, c.status)
+		}
+	}
+	if e := link.PermissionDenied("no access to %s", "x"); e.Summary != "no access to x" {
+		t.Errorf("summary %q", e.Summary)
+	}
+}
+
 func TestRateLimitedCarriesRetryAfter(t *testing.T) {
 	e := link.RateLimited(7*time.Second, "slow down")
 	d, pe := link.AsProtocolError(e)

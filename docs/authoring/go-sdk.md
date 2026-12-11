@@ -58,6 +58,7 @@ type Importer interface {
 - Return errors from `link`:
   - `link.NotFound`: `Read` removes the resource from state, and `Delete` treats it as already deleted.
   - `link.InvalidArgument(path, summary, detail)`: shown on the attribute at `path`.
+  - `link.Unauthenticated` (HTTP 401) and `link.PermissionDenied` (HTTP 403): the caller has no valid credentials, or is not allowed to do this. The provider does not retry them.
   - `link.Conflict`, `link.Unavailable`, or `link.Errorf(code, ...)` for other cases.
 
   Plain errors become `internal` errors, and their text is **not** sent to users. Log them yourself.
