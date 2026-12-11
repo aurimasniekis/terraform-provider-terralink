@@ -111,6 +111,11 @@ func (r *linkResource) opName(op string) string { return op + " " + r.rt.typeNam
 // terralink_contract attribute and blocks writes to removed types.
 func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
+		if r.rt.def.Lifecycle.DetachOnDelete && !req.State.Raw.IsNull() {
+			resp.Diagnostics.AddWarning(fmt.Sprintf("Destroying %s only detaches it", r.rt.typeName),
+				fmt.Sprintf("%s declares that deleting a %s removes only Terraform's management of it. The object itself remains in %s after destroy.",
+					r.rt.link.Name(), r.rt.typeName, r.rt.link.Name()))
+		}
 		return // destroy
 	}
 	if r.rt.def.Removed != nil {

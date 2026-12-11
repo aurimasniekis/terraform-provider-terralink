@@ -21,6 +21,7 @@ import (
 
 	"github.com/aurimasniekis/terraform-provider-terralink/examples/foo-link/foolink"
 	"github.com/aurimasniekis/terraform-provider-terralink/internal/cache"
+	"github.com/aurimasniekis/terraform-provider-terralink/internal/testlinks/opslink"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/gateway"
 	"github.com/aurimasniekis/terraform-provider-terralink/sdk/link"
 )
@@ -337,6 +338,41 @@ resource "tl_foo_widget" "a" {
 	schemaHost.close()
 	w.mustRun([]string{"TERRALINK_OFFLINE=1"}, "apply", "-auto-approve", "-input=false")
 	w.mustRun([]string{"TERRALINK_CACHE=readonly"}, "destroy", "-auto-approve", "-input=false")
+}
+
+// Destroying a lifecycle.detach_on_delete type warns in the plan that
+// the object remains, then succeeds.
+func TestDestroyOnlyDetachesWarns(t *testing.T) {
+	store := opslink.NewStore()
+	frozen, _ := opslink.New(store)
+	runtimeURL := gatewayFor(t, frozen)
+	schemaHost := newMutableSchema(t, frozen)
+	w := newWorkspace(t, map[string]string{
+		"terralink.hcl": fmt.Sprintf("link \"ops\" {\n  source = %q\n}\n", schemaHost.url),
+		"main.tf": requiredTL + `
+provider "tl" {
+  endpoint = "` + runtimeURL + `"
+}
+resource "tl_ops_attachment" "a" {
+  target = "shared"
+}
+resource "tl_ops_profile" "p" {
+  name = "plain"
+}
+`,
+	})
+	w.mustRun(nil, "apply", "-auto-approve", "-input=false")
+	out := strings.Join(strings.Fields(w.mustRun(nil, "plan", "-destroy", "-input=false")), " ")
+	if !strings.Contains(out, "Destroying tl_ops_attachment only detaches it") || !strings.Contains(out, "The object itself remains in Ops Link") {
+		t.Fatalf("destroy plan lacks the detach warning:\n%s", out)
+	}
+	if strings.Contains(out, "Destroying tl_ops_profile") {
+		t.Fatalf("warning shown for a type that deletes:\n%s", out)
+	}
+	w.mustRun(nil, "destroy", "-auto-approve", "-input=false")
+	if exists, attached := store.Attachment("att-shared"); !exists || attached {
+		t.Fatalf("after destroy: exists=%v attached=%v", exists, attached)
+	}
 }
 
 // Changing the type prefix is a refactor, not a replacement: a moved block

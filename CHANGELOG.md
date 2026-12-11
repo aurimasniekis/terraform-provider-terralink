@@ -11,6 +11,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Provider
 
 - Update plans keep the prior value of unconfigured `keep_prior` attributes, so service defaults and derived values no longer show `(known after apply)` on every change. Create and replacement plans are unchanged, and Links that don't use `keep_prior` plan exactly as before.
+- Destroy plans for `lifecycle.detach_on_delete` types warn that the object remains in the service.
 
 ### Schema format
 
