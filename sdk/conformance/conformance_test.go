@@ -128,3 +128,97 @@ func TestBrokenGatewaysFail(t *testing.T) {
 		})
 	}
 }
+
+func storeLink(t *testing.T, s *testlink.Store) *link.Frozen {
+	t.Helper()
+	f, err := testlink.New("1.0.0", s).Freeze()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// A create whose response fails the contract check must still be deleted.
+func TestFailedCreateCheckStillDeletes(t *testing.T) {
+	store := testlink.NewStore()
+	f := storeLink(t, store)
+	good := gateway.MustNew([]*link.Frozen{f})
+	// The object is created, but the response rewrites a planned value.
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := httptest.NewRecorder()
+		good.ServeHTTP(rec, r)
+		body := rec.Body.String()
+		if strings.HasSuffix(r.URL.Path, "/create") {
+			body = strings.Replace(body, `"name":"conformance"`, `"name":"CONFORMANCE"`, 1)
+		}
+		for k, v := range rec.Header() {
+			w.Header()[k] = v
+		}
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write([]byte(body))
+	})
+	rep := run(t, h, conformance.Config{Document: parsed(t, f), Fixtures: fooFixtures})
+	failed := false
+	for _, r := range rep.Results {
+		if r.Status == conformance.Fail && strings.Contains(r.Name, "create returns a conforming state") {
+			failed = true
+		}
+	}
+	if !failed {
+		t.Fatal("expected the create contract check to fail")
+	}
+	if n := store.Len(); n != 0 {
+		t.Fatalf("%d objects left behind", n)
+	}
+	if len(rep.CleanupFailures()) != 0 {
+		t.Fatalf("unexpected cleanup failures: %v", rep.CleanupFailures())
+	}
+}
+
+// A cancelled run still deletes what it created.
+func TestCancelledRunStillDeletes(t *testing.T) {
+	store := testlink.NewStore()
+	f := storeLink(t, store)
+	good := gateway.MustNew([]*link.Frozen{f})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		good.ServeHTTP(w, r)
+		if strings.HasSuffix(r.URL.Path, "/update") {
+			cancel()
+		}
+	})
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	if _, err := conformance.Run(ctx, conformance.Config{Endpoint: srv.URL, Document: parsed(t, f), Fixtures: fooFixtures}); err != nil {
+		t.Fatal(err)
+	}
+	if n := store.Len(); n != 0 {
+		t.Fatalf("%d objects left behind after cancellation", n)
+	}
+}
+
+// A delete that fails is reported separately, and fails the run.
+func TestCleanupFailureIsReportedSeparately(t *testing.T) {
+	store := testlink.NewStore()
+	f := storeLink(t, store)
+	good := gateway.MustNew([]*link.Frozen{f})
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/delete") {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		good.ServeHTTP(w, r)
+	})
+	rep := run(t, h, conformance.Config{Document: parsed(t, f), Fixtures: fooFixtures})
+	cf := rep.CleanupFailures()
+	if len(cf) != 1 || !strings.HasPrefix(cf[0].Name, "cleanup: could not delete widget ") {
+		t.Fatalf("cleanup failures = %v", cf)
+	}
+	if !rep.Failed() {
+		t.Fatal("a cleanup failure must fail the run")
+	}
+	if !strings.Contains(rep.String(), "Cleanup failures") {
+		t.Fatal("report has no cleanup section")
+	}
+}

@@ -71,6 +71,9 @@ type Result struct {
 	Name   string
 	Status Status
 	Detail string
+	// Cleanup marks a result about removing what the suite created, as
+	// opposed to a check of the gateway's behaviour.
+	Cleanup bool
 }
 
 // Status of a check.
@@ -90,17 +93,41 @@ func (r *Report) Failed() bool {
 	return slices.ContainsFunc(r.Results, func(x Result) bool { return x.Status == Fail })
 }
 
-// String renders the report as text.
+// CleanupFailures returns the failed cleanup results: objects the suite
+// created and could not delete, which may still exist in the service.
+func (r *Report) CleanupFailures() []Result {
+	var out []Result
+	for _, x := range r.Results {
+		if x.Cleanup && x.Status == Fail {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// String renders the report as text. Cleanup failures are listed in their
+// own section after the checks.
 func (r *Report) String() string {
 	var b strings.Builder
 	counts := map[Status]int{}
-	for _, x := range r.Results {
-		counts[x.Status]++
+	line := func(x Result) {
 		fmt.Fprintf(&b, "%-4s %s", x.Status, x.Name)
 		if x.Detail != "" {
 			fmt.Fprintf(&b, ": %s", x.Detail)
 		}
 		b.WriteByte('\n')
+	}
+	for _, x := range r.Results {
+		counts[x.Status]++
+		if !(x.Cleanup && x.Status == Fail) {
+			line(x)
+		}
+	}
+	if cf := r.CleanupFailures(); len(cf) > 0 {
+		b.WriteString("\nCleanup failures (these objects may still exist and need removing by hand):\n")
+		for _, x := range cf {
+			line(x)
+		}
 	}
 	fmt.Fprintf(&b, "\n%d passed, %d failed, %d skipped\n", counts[Pass], counts[Fail], counts[Skip])
 	return b.String()
@@ -112,7 +139,8 @@ type runner struct {
 	contract protocol.Contract
 	base     string
 	report   *Report
-	created  map[string]map[string]any // resource type -> latest state
+	created  map[string]map[string]any  // resource type -> latest state
+	private  map[string]json.RawMessage // resource type -> latest private state
 }
 
 // Run executes the suite. It returns an error only if the suite could not
@@ -135,7 +163,10 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 		base:     strings.TrimRight(cfg.Endpoint, "/"),
 		report:   &Report{},
 		created:  map[string]map[string]any{},
+		private:  map[string]json.RawMessage{},
 	}
+	// Deletes everything the suite created, however the run ends.
+	defer r.cleanup(ctx)
 	r.discovery(ctx)
 	r.schemaEndpoint(ctx)
 	r.handshake(ctx)
@@ -146,7 +177,6 @@ func Run(ctx context.Context, cfg Config) (*Report, error) {
 	for _, typeID := range sortedKeys(doc.DataSources) {
 		r.dataSource(ctx, typeID)
 	}
-	r.cleanup(ctx)
 	return r.report, nil
 }
 
@@ -154,7 +184,7 @@ func (r *runner) pass(name string)              { r.add(name, Pass, "") }
 func (r *runner) fail(name, f string, a ...any) { r.add(name, Fail, fmt.Sprintf(f, a...)) }
 func (r *runner) skip(name, f string, a ...any) { r.add(name, Skip, fmt.Sprintf(f, a...)) }
 func (r *runner) add(name string, s Status, detail string) {
-	r.report.Results = append(r.report.Results, Result{name, s, detail})
+	r.report.Results = append(r.report.Results, Result{Name: name, Status: s, Detail: detail})
 }
 func (r *runner) check(name string, err error) bool {
 	if err != nil {
@@ -512,6 +542,14 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		r.fail(prefix+"create", "%v", err)
 		return
 	}
+	// Record the instance before checking it, so a response that fails the
+	// contract check is still deleted at the end of the run.
+	if raw := decodeMap(out.State); hasIdentity(def, raw) {
+		r.created[typeID] = raw
+		r.private[typeID] = out.Private
+	} else {
+		r.fail(prefix+"cleanup", "cannot clean up: the create response has no identity (%s), so the created object may still exist", strings.Join(def.Identity.Attributes, ", "))
+	}
 	state, ok := r.validState(prefix+"create returns a conforming state that keeps planned values", def, out.State, plannedRaw, unknown)
 	if !ok {
 		return
@@ -555,6 +593,7 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 	r.check(prefix+"read returns the created instance", err)
 	if got != nil && len(got.Private) > 0 {
 		private = got.Private
+		r.private[typeID] = private
 	}
 
 	if fx.Update != nil && def.Lifecycle.Update {
@@ -577,6 +616,7 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 				r.created[typeID] = decodeMap(st)
 				if len(out.Private) > 0 {
 					private = out.Private
+					r.private[typeID] = private
 				}
 			}
 		}
@@ -614,6 +654,19 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		}
 		r.check(prefix+"import by identity returns the instance", err)
 	}
+}
+
+// hasIdentity reports whether st has a value for every identity attribute.
+func hasIdentity(def *schema.Resource, st map[string]any) bool {
+	if len(def.Identity.Attributes) == 0 {
+		return st != nil
+	}
+	for _, a := range def.Identity.Attributes {
+		if st[a] == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func identity(def *schema.Resource, st map[string]any) string {
@@ -706,23 +759,35 @@ func fullConfig(attrs map[string]*schema.Attribute, cfg map[string]any) map[stri
 	return out
 }
 
+// cleanupTimeout bounds the deletes that run after the checks.
+func (r *runner) cleanupTimeout() time.Duration {
+	return 2*r.cfg.AsyncTimeout + 30*time.Second
+}
+
 // cleanup deletes created instances in reverse order and checks delete
-// semantics.
+// semantics. It runs even when the run's context is cancelled, and a delete
+// that fails is reported as a cleanup failure.
 func (r *runner) cleanup(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), r.cleanupTimeout())
+	defer cancel()
 	types := sortedKeys(r.created)
 	sort.Sort(sort.Reverse(sort.StringSlice(types)))
 	for _, typeID := range types {
 		def := r.doc.Resources[typeID]
 		prefix := "resource " + typeID + ": "
 		state, _ := json.Marshal(r.created[typeID])
-		del := protocol.ResourceRequest{Prior: state}
+		del := protocol.ResourceRequest{Prior: state, Private: r.private[typeID]}
 		out, _, err := r.resourceCall(ctx, typeID, protocol.OpDelete, del)
 		if err == nil {
 			_, err = r.settle(ctx, typeID, protocol.OpDelete, del, out)
 		}
-		if !r.check(prefix+"delete succeeds", err) {
+		if err != nil {
+			r.report.Results = append(r.report.Results, Result{
+				Name: "cleanup: could not delete " + typeID + " " + identity(def, r.created[typeID]), Status: Fail, Detail: err.Error(), Cleanup: true,
+			})
 			continue
 		}
+		r.pass(prefix + "delete succeeds")
 		_, resp, err := r.resourceCall(ctx, typeID, protocol.OpRead, protocol.ResourceRequest{Prior: state})
 		if err != nil && resp != nil {
 			err = errorBody(resp, http.StatusNotFound, protocol.CodeNotFound)
@@ -738,7 +803,6 @@ func (r *runner) cleanup(ctx context.Context) {
 			_, err = r.settle(ctx, typeID, protocol.OpDelete, del, out)
 		}
 		r.check(prefix+"deleting a deleted instance succeeds or is not_found", err)
-		_ = def
 	}
 }
 

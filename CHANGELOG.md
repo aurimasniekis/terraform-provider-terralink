@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### SDK
+
+- The conformance suite and `terralink conformance` now delete every object they created, even when a contract check fails mid-case or the run is cancelled. Cleanup failures are reported in their own section and fail the run.
+
 ## [0.1.0] - 2026-12-11
 
 The first release. It is an early 0.x release for evaluation and pilots, not production-ready: before 1.0, minor versions may change the protocol, the schema format or the provider configuration. The provider is published on the Terraform Registry as `aurimasniekis/terralink`. The SDK module is tagged `sdk/v0.1.0`, and the fasthttp and Fiber adapter modules are tagged `v0.1.0` under `sdk/adapters/`.
