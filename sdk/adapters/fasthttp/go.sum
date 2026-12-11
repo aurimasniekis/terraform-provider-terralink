@@ -1,3 +1,5 @@
+github.com/aurimasniekis/terraform-provider-terralink/sdk v0.1.0 h1:xNmavkr9eqUv1kYmWlUDjJ6Y6tZDnLTLQWRvIXiTD+g=
+github.com/aurimasniekis/terraform-provider-terralink/sdk v0.1.0/go.mod h1:KXFQ59q9gMi9FcNQ0fOCGiKZtnkNYLOcLbxaR9rUbiI=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=
 github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b h1:nmBjbiedGGlb7TMOlvbY3dQgPc0Zal4sN2stR3PgrSc=

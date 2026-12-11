@@ -3,7 +3,7 @@ module github.com/aurimasniekis/terraform-provider-terralink/sdk/adapters/exampl
 go 1.26.0
 
 require (
-	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.0.0-00010101000000-000000000000
+	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.1.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/gorilla/mux v1.8.1
@@ -44,6 +44,3 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 )
-
-// Until the SDK is tagged, build against the copy in this repository.
-replace github.com/aurimasniekis/terraform-provider-terralink/sdk => ../..

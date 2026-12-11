@@ -9,7 +9,7 @@
 
 The repository has two Go modules joined by `go.work`:
 
-- `.`: the provider. It uses `sdk` through a `replace` directive until the SDK is tagged.
+- `.`: the provider. It requires the tagged `sdk` release; `go.work` points it at the local `sdk/` for development.
 - `sdk/`: the SDK. It depends only on the standard library and must not import the plugin framework.
 
 ## Tests
