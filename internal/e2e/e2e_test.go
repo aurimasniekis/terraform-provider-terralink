@@ -359,6 +359,13 @@ resource "tl_ops_attachment" "a" {
 resource "tl_ops_profile" "p" {
   name = "plain"
 }
+resource "tl_ops_mount" "m" {
+  name = "one"
+  opts = {
+    pin   = "p1"
+    label = "a"
+  }
+}
 `,
 	})
 	w.mustRun(nil, "apply", "-auto-approve", "-input=false")
@@ -369,16 +376,45 @@ resource "tl_ops_profile" "p" {
 	if strings.Contains(out, "Destroying tl_ops_profile") {
 		t.Fatalf("warning shown for a type that deletes:\n%s", out)
 	}
-	// A plan that replaces the attachment warns too: the old object stays.
 	mainTF := filepath.Join(w.dir, "main.tf")
-	src, err := os.ReadFile(mainTF)
-	if err != nil {
-		t.Fatal(err)
+	edit := func(old, repl string) {
+		t.Helper()
+		src, err := os.ReadFile(mainTF)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(src), old) {
+			t.Fatalf("main.tf lacks %q", old)
+		}
+		if err := os.WriteFile(mainTF, []byte(strings.Replace(string(src), old, repl, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.WriteFile(mainTF, []byte(strings.Replace(string(src), `target = "shared"`, `target = "other"`, 1)), 0o600); err != nil {
-		t.Fatal(err)
+	planOut := func() string {
+		t.Helper()
+		return strings.Join(strings.Fields(strings.ReplaceAll(w.mustRun(nil, "plan", "-no-color", "-input=false"), "│", " ")), " ") // warning boxes wrap lines
 	}
-	out = strings.Join(strings.Fields(strings.ReplaceAll(w.mustRun(nil, "plan", "-no-color", "-input=false"), "│", " ")), " ") // warning boxes wrap lines
+	// In-place updates of a detach_on_delete type do not warn: not a name
+	// change, and not a change to a nested sibling of a replace_on_change
+	// child. The unconfigured zone keeps its prior value, so it does not
+	// force replacement either.
+	for _, step := range [][2]string{{`name = "one"`, `name = "two"`}, {`label = "a"`, `label = "b"`}} {
+		edit(step[0], step[1])
+		out = planOut()
+		if strings.Contains(out, "Replacing tl_ops_mount") || !strings.Contains(out, "tl_ops_mount.m will be updated in-place") {
+			t.Fatalf("in-place update of %s mishandled:\n%s", step[1], out)
+		}
+	}
+	// A real change to the nested replace_on_change child does warn.
+	edit(`pin   = "p1"`, `pin   = "p2"`)
+	out = planOut()
+	if !strings.Contains(out, "Replacing tl_ops_mount only detaches the old object") {
+		t.Fatalf("nested replacement lacks the detach warning:\n%s", out)
+	}
+	edit(`pin   = "p2"`, `pin   = "p1"`)
+	// A plan that replaces the attachment warns too: the old object stays.
+	edit(`target = "shared"`, `target = "other"`)
+	out = planOut()
 	if !strings.Contains(out, "Replacing tl_ops_attachment only detaches the old object") || !strings.Contains(out, "which remains in Ops Link") {
 		t.Fatalf("replacement plan lacks the detach warning:\n%s", out)
 	}

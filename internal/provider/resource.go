@@ -124,11 +124,6 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 			r.rt.def.Removed.Message+"\n\nExisting instances can only be destroyed (remove the resource block) or forgotten with terraform state rm / a removed block.")
 		return
 	}
-	if r.rt.def.Lifecycle.DetachOnDelete && !req.State.Raw.IsNull() && r.replaces(req.Plan.Raw, req.State.Raw) {
-		resp.Diagnostics.AddWarning(fmt.Sprintf("Replacing %s only detaches the old object", r.rt.typeName),
-			fmt.Sprintf("%s declares that deleting a %s removes only Terraform's management of it. Replacing it detaches the old object, which remains in %s, and then creates a new one.",
-				r.rt.link.Name(), r.rt.typeName, r.rt.link.Name()))
-	}
 	plan := req.Plan.Raw
 	if !req.State.Raw.IsNull() && len(r.rt.keepPrior) > 0 {
 		var err error
@@ -136,6 +131,11 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 			resp.Diagnostics.AddError("Internal error planning "+r.rt.typeName, err.Error())
 			return
 		}
+	}
+	if r.rt.def.Lifecycle.DetachOnDelete && !req.State.Raw.IsNull() && r.replaces(plan, req.State.Raw) {
+		resp.Diagnostics.AddWarning(fmt.Sprintf("Replacing %s only detaches the old object", r.rt.typeName),
+			fmt.Sprintf("%s declares that deleting a %s removes only Terraform's management of it. Replacing it detaches the old object, which remains in %s, and then creates a new one.",
+				r.rt.link.Name(), r.rt.typeName, r.rt.link.Name()))
 	}
 	contract := r.rt.link.Digest()
 	if !req.State.Raw.IsNull() && sameExceptContract(plan, req.State.Raw) {
@@ -153,29 +153,70 @@ func (r *linkResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	resp.Plan.Raw = newPlan
 }
 
-// replaces reports whether the plan changes an attribute that forces
-// replacement: any configurable attribute when the type has no update, else
-// those declared replace_on_change, nested ones included.
+// replaces reports whether the final plan changes, to a fully known value,
+// an attribute (or nested attribute) that forces replacement: any
+// configurable attribute when the type has no update, else those declared
+// replace_on_change. The comparison runs at the exact attribute path, after
+// keep_prior, so an unchanged or kept value does not count.
 func (r *linkResource) replaces(plan, state tftypes.Value) bool {
 	var pm, sm map[string]tftypes.Value
 	if plan.As(&pm) != nil || state.As(&sm) != nil {
 		return false
 	}
-	var forces func(a *schema.Attribute, forceAll bool) bool
-	forces = func(a *schema.Attribute, forceAll bool) bool {
-		if a.ReplaceOnChange || (forceAll && (a.Required || a.Optional)) {
+	forceAll := !r.rt.def.Lifecycle.Update
+	for name, a := range r.rt.def.Attributes {
+		if attrForcesReplace(a, forceAll, pm[name], sm[name]) {
 			return true
 		}
-		for _, n := range a.Attributes {
-			if forces(n, forceAll) {
+	}
+	return false
+}
+
+func attrForcesReplace(a *schema.Attribute, forceAll bool, pv, sv tftypes.Value) bool {
+	if a.ReplaceOnChange || (forceAll && (a.Required || a.Optional)) {
+		return pv.IsFullyKnown() && !pv.Equal(sv)
+	}
+	if len(a.Attributes) == 0 || !pv.IsFullyKnown() || pv.IsNull() || sv.IsNull() || !sv.IsFullyKnown() {
+		return false
+	}
+	switch a.Nesting {
+	case schema.NestingSingle:
+		var pm, sm map[string]tftypes.Value
+		if pv.As(&pm) != nil || sv.As(&sm) != nil {
+			return false
+		}
+		for n, c := range a.Attributes {
+			if attrForcesReplace(c, forceAll, pm[n], sm[n]) {
 				return true
 			}
 		}
-		return false
-	}
-	for name, a := range r.rt.def.Attributes {
-		if forces(a, !r.rt.def.Lifecycle.Update) && !pm[name].Equal(sm[name]) {
-			return true
+	case schema.NestingList:
+		var pl, sl []tftypes.Value
+		if pv.As(&pl) != nil || sv.As(&sl) != nil || len(pl) != len(sl) {
+			return false
+		}
+		for i := range pl {
+			if attrForcesReplace(&schema.Attribute{Attributes: a.Attributes, Nesting: schema.NestingSingle}, forceAll, pl[i], sl[i]) {
+				return true
+			}
+		}
+	case schema.NestingMap:
+		var pm, sm map[string]tftypes.Value
+		if pv.As(&pm) != nil || sv.As(&sm) != nil {
+			return false
+		}
+		for k, e := range pm {
+			if o, ok := sm[k]; ok && attrForcesReplace(&schema.Attribute{Attributes: a.Attributes, Nesting: schema.NestingSingle}, forceAll, e, o) {
+				return true
+			}
+		}
+	case schema.NestingSet:
+		// Elements have no stable path: any child that forces replacement
+		// makes the whole set compare.
+		for _, c := range a.Attributes {
+			if c.ReplaceOnChange || (forceAll && (c.Required || c.Optional)) {
+				return !pv.Equal(sv)
+			}
 		}
 	}
 	return false

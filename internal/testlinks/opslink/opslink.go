@@ -40,6 +40,8 @@ type Store struct {
 	// attachments: id -> state; delete only detaches, so entries stay.
 	attachments map[string]map[string]any
 	attached    map[string]bool
+	// mounts: id -> state; delete only detaches, so entries stay.
+	mounts map[string]map[string]any
 	// hooks: id -> url. The service returns a hook's signing secret only
 	// when it issues one and does not know the configured secret_version.
 	hooks   map[string]string
@@ -59,7 +61,7 @@ type jobOp struct {
 
 // NewStore returns an empty store; operations finish after two polls.
 func NewStore() *Store {
-	return &Store{hooks: map[string]string{}, profiles: map[string]map[string]any{}, attachments: map[string]map[string]any{}, attached: map[string]bool{}, secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
+	return &Store{hooks: map[string]string{}, profiles: map[string]map[string]any{}, attachments: map[string]map[string]any{}, attached: map[string]bool{}, mounts: map[string]map[string]any{}, secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
 }
 
 // SetPollsLeft sets how many polls new operations stay pending (-1 = until FinishAll).
@@ -391,6 +393,53 @@ func (a attachments) Delete(_ context.Context, req *link.DeleteRequest) error {
 	return nil
 }
 
+// --- mount: detach_on_delete with updates, a kept replace_on_change default and a nested replace_on_change child ---
+
+type mounts struct{ s *Store }
+
+func (m mounts) Create(_ context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
+	st, _ := req.Planned.Map()
+	m.s.mu.Lock()
+	defer m.s.mu.Unlock()
+	st["id"] = m.s.newID("mnt")
+	if st["zone"] == nil {
+		st["zone"] = "z1" // the service default
+	}
+	m.s.mounts[st["id"].(string)] = st
+	return &link.CreateResponse{State: st}, nil
+}
+
+func (m mounts) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
+	id, _ := req.Prior.String("id")
+	m.s.mu.Lock()
+	defer m.s.mu.Unlock()
+	if st, ok := m.s.mounts[id]; ok {
+		return &link.ReadResponse{State: st}, nil
+	}
+	return nil, link.NotFound("mount %s", id)
+}
+
+func (m mounts) Update(_ context.Context, req *link.UpdateRequest) (*link.UpdateResponse, error) {
+	st, _ := req.Planned.Map()
+	id, _ := req.Prior.String("id")
+	m.s.mu.Lock()
+	defer m.s.mu.Unlock()
+	old, ok := m.s.mounts[id]
+	if !ok {
+		return nil, link.NotFound("mount %s", id)
+	}
+	if st["zone"] == nil {
+		st["zone"] = old["zone"]
+	}
+	st["id"] = id
+	m.s.mounts[id] = st
+	return &link.UpdateResponse{State: st}, nil
+}
+
+func (m mounts) Delete(_ context.Context, req *link.DeleteRequest) error {
+	return nil // detach only: the object stays
+}
+
 // --- hook: a secret returned once, rotated by a version ---
 
 type hooks struct{ s *Store }
@@ -511,6 +560,20 @@ func New(s *Store) (*link.Frozen, error) {
 		Lifecycle:  schema.Lifecycle{Update: false, DetachOnDelete: true},
 		Attributes: map[string]*schema.Attribute{"id": str(false, true), "target": str(true, false)},
 	}, attachments{s})
+	_ = l.Resource("mount", schema.Resource{
+		Identity:  schema.Identity{Attributes: []string{"id"}},
+		Lifecycle: schema.Lifecycle{Update: true, DetachOnDelete: true},
+		Attributes: map[string]*schema.Attribute{
+			"id":   str(false, true),
+			"name": str(true, false),
+			// An unconfigured zone keeps its prior value on update, so it never forces a replacement.
+			"zone": {Type: schema.TypeString, Optional: true, Computed: true, ReplaceOnChange: true, KeepPrior: &schema.KeepPrior{}},
+			"opts": {Type: schema.TypeNested, Nesting: schema.NestingSingle, Optional: true, Attributes: map[string]*schema.Attribute{
+				"pin":   {Type: schema.TypeString, Optional: true, ReplaceOnChange: true},
+				"label": {Type: schema.TypeString, Optional: true},
+			}},
+		},
+	}, mounts{s})
 	_ = l.Resource("hook", schema.Resource{
 		Identity:  schema.Identity{Attributes: []string{"id"}},
 		Lifecycle: schema.Lifecycle{Update: true, Import: true},
