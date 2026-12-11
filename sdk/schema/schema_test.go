@@ -105,6 +105,15 @@ func TestParseRejectsUnknownFields(t *testing.T) {
 	doc := strings.Replace(string(mustRead(t, "testdata/foo.json")), `"format"`, `"surprise": true, "format"`, 1)
 	if _, err := Parse([]byte(doc)); err == nil || !strings.Contains(err.Error(), "surprise") {
 		t.Fatalf("expected unknown field error, got %v", err)
+	} else {
+		var uf *UnsupportedFeatureError
+		if !errors.As(err, &uf) || !strings.Contains(err.Error(), "Upgrade the TerraLink provider (or the terralink CLI)") {
+			t.Fatalf("missing upgrade hint: %v", err)
+		}
+	}
+	// Other parse failures carry no upgrade hint.
+	if _, err := Parse([]byte(`{"format":`)); err == nil || strings.Contains(err.Error(), "Upgrade") {
+		t.Fatalf("unexpected hint on a syntax error: %v", err)
 	}
 }
 
