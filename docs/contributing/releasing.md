@@ -91,6 +91,8 @@ git tag sdk/adapters/fiber/vX.Y.Z <merge-commit>
 git push origin vX.Y.Z sdk/adapters/fasthttp/vX.Y.Z sdk/adapters/fiber/vX.Y.Z
 ```
 
+GoReleaser ignores the `sdk/*` tags (`git.ignore_tags` in `.goreleaser.yml`), and the release workflow pins the version to the tag that started it, so the three tags on one commit cannot confuse the build.
+
 The `examples` module is sample code and is not tagged. The adapter tags need no build; the `vX.Y.Z` tag starts the release workflow, which tests, scans, builds, signs and runs the smoke test on the release archive, then creates a **draft** GitHub release.
 
 ### 5. Review and publish the draft
