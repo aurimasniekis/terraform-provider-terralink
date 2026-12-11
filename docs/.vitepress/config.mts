@@ -157,6 +157,7 @@ export default defineConfig({
           { text: 'Go SDK', link: '/authoring/go-sdk' },
           { text: 'Any language', link: '/authoring/any-language' },
           { text: 'Web frameworks', link: '/authoring/frameworks' },
+          { text: 'Patterns', link: '/authoring/patterns' },
           { text: 'Schema format', link: '/authoring/schema' },
           { text: 'Publishing reference docs', link: '/authoring/publishing-docs' },
           { text: 'Evolving a Link', link: '/authoring/evolving' },

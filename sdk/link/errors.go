@@ -71,6 +71,18 @@ func Conflict(format string, args ...any) *Error {
 	return Errorf(protocol.CodeConflict, format, args...)
 }
 
+// PermissionDenied reports that the caller is authenticated but not allowed to
+// perform the operation (HTTP 403). The provider does not retry it.
+func PermissionDenied(format string, args ...any) *Error {
+	return Errorf(protocol.CodePermissionDenied, format, args...)
+}
+
+// Unauthenticated reports that the request carries no valid credentials
+// (HTTP 401). The provider does not retry it.
+func Unauthenticated(format string, args ...any) *Error {
+	return Errorf(protocol.CodeUnauthenticated, format, args...)
+}
+
 // Unavailable reports a transient failure that may be retried.
 func Unavailable(retryAfter time.Duration, format string, args ...any) *Error {
 	e := Errorf(protocol.CodeUnavailable, format, args...)

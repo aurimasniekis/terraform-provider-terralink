@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Parsed is a validated document together with its canonical bytes and
@@ -13,6 +14,19 @@ type Parsed struct {
 	Canonical []byte
 	Digest    string
 }
+
+// UnsupportedFeatureError reports a definition that carries a field this
+// version of TerraLink does not know, most likely because the definition was
+// written for a newer TerraLink.
+type UnsupportedFeatureError struct{ Err error }
+
+func (e *UnsupportedFeatureError) Error() string {
+	return "parse schema document: " + e.Err.Error() +
+		". This definition uses a schema feature that this version of TerraLink does not support. " +
+		"Upgrade the TerraLink provider (or the terralink CLI)."
+}
+
+func (e *UnsupportedFeatureError) Unwrap() error { return e.Err }
 
 // Parse decodes, canonicalizes and validates an untrusted schema document.
 //
@@ -28,6 +42,9 @@ func Parse(data []byte) (*Parsed, error) {
 	dec.DisallowUnknownFields()
 	dec.UseNumber()
 	if err := dec.Decode(&doc); err != nil {
+		if strings.HasPrefix(err.Error(), "json: unknown field ") {
+			return nil, &UnsupportedFeatureError{Err: err}
+		}
 		return nil, fmt.Errorf("parse schema document: %w", err)
 	}
 	if err := Validate(&doc); err != nil {
