@@ -1,7 +1,7 @@
 # Project status
 
 ::: danger Not production-ready
-TerraLink is an **early 0.x release for evaluation and pilots**. The engineering work is complete and verified locally and in CI, and `v0.1.0` is released, but the project has not been reviewed independently or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+TerraLink is an **early 0.x release for evaluation and pilots**. The engineering work is complete and verified locally and in CI, and `v0.2.0` is the current release, but the project has not been reviewed independently or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 :::
 
 This page summarises the [readiness report](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/READINESS.md). The report has the full evidence for each criterion, and it is updated whenever a criterion changes.
@@ -27,10 +27,11 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 
 ## Road to 1.0
 
-1. **`v0.1.0`** (done, 2026-12-11). A signed Registry release, with the SDK tagged `sdk/v0.1.0` and the adapter modules tagged `v0.1.0`.
-2. **Pilot.** At least one real service Link used by a real team. Feedback on the protocol and schema format.
-3. **Review.** An independent security review of the provider and protocol.
-4. **`v1.0.0`.** Protocol v1 and `terralink.schema/v1` declared stable, with compatibility guarantees from then on.
+1. **`v0.1.0`** (done, 2026-12-11). The first signed release, with the SDK tagged `sdk/v0.1.0` and the adapter modules tagged `v0.1.0`.
+2. **`v0.2.0`** (2026-12-11). `keep_prior`, `detach_on_delete`, the `contract_violation` error code and a documentation-free contract digest. Every digest changes once: see [Upgrading](../guide/upgrading.md).
+3. **Pilot.** At least one real service Link used by a real team. Feedback on the protocol and schema format.
+4. **Review.** An independent security review of the provider and protocol.
+5. **`v1.0.0`.** Protocol v1 and `terralink.schema/v1` declared stable, with compatibility guarantees from then on.
 
 ## Known limitations
 

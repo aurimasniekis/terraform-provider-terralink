@@ -597,6 +597,7 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 	// Record the instance before checking it, so a response that fails the
 	// contract check is still deleted at the end of the run.
 	if raw := decodeMap(out.State); hasIdentity(def, raw) {
+		blankWriteOnly(def, raw) // a gateway that echoes a secret must not leave it in the runner
 		r.created[typeID] = raw
 		r.private[typeID] = out.Private
 	} else {
@@ -618,12 +619,18 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 			again, err = r.settle(ctx, typeID, protocol.OpCreate, create, again)
 		}
 		if err == nil {
+			// The write-only check runs on every retry response, including one
+			// that created a duplicate, so a leaked value is reported first.
 			id := identity(def, decodeMap(again.State))
-			if want := identity(def, r.created[typeID]); id != want {
+			want := identity(def, r.created[typeID])
+			if id != want {
 				// The duplicate is a real object: have cleanup delete it too.
 				if dup := decodeMap(again.State); hasIdentity(def, dup) {
+					blankWriteOnly(def, dup)
 					r.extras = append(r.extras, extra{typeID: typeID, state: dup, private: again.Private})
 				}
+			}
+			if err = checkWriteOnlyNull(def, again.State); err == nil && id != want {
 				err = fmt.Errorf("retry with the same Idempotency-Key created another instance (%s, first %s)", id, want)
 			}
 		}
@@ -748,6 +755,18 @@ func checkState(def *schema.Resource, raw json.RawMessage) (json.RawMessage, err
 		return nil, err
 	}
 	return link.CheckResourceState(def, raw)
+}
+
+// blankWriteOnly sets the write-only attributes of st to nil, so a value a
+// gateway wrongly returned is not kept or sent back by the suite.
+func blankWriteOnly(def *schema.Resource, st map[string]any) {
+	for name, a := range def.Attributes {
+		if a.WriteOnly {
+			if _, ok := st[name]; ok {
+				st[name] = nil
+			}
+		}
+	}
 }
 
 func checkWriteOnlyNull(def *schema.Resource, raw json.RawMessage) error {
