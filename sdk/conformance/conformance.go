@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -383,6 +384,9 @@ func planAttrs(attrs map[string]*schema.Attribute, config, prior map[string]any,
 		p := at + "/" + name
 		v, set := config[name]
 		switch {
+		case a.WriteOnly:
+			// Configuration only: Terraform plans and stores null.
+			planned[name] = nil
 		case set && v != nil:
 			planned[name] = planNested(a, v, p, unknown)
 		case a.Default != nil:
@@ -590,6 +594,9 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		lookup := protocol.ResourceRequest{Config: cfgRaw, Planned: plannedRaw, UnknownPaths: unknown}
 		found, _, err := r.resourceCall(ctx, typeID, protocol.OpLookup, lookup)
 		if err == nil {
+			err = checkWriteOnlyNull(def, found.State)
+		}
+		if err == nil {
 			if id, want := identity(def, decodeMap(found.State)), identity(def, r.created[typeID]); id != want {
 				err = fmt.Errorf("lookup by natural key %v returned %s, want %s", def.Lifecycle.NaturalKey, id, want)
 			}
@@ -600,7 +607,7 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 	read := protocol.ResourceRequest{Prior: state, Private: private}
 	got, _, err := r.resourceCall(ctx, typeID, protocol.OpRead, read)
 	if err == nil {
-		_, err = link.CheckResourceState(def, got.State)
+		_, err = checkState(def, got.State)
 	}
 	if err == nil {
 		err = sameStable(def, state, got.State)
@@ -651,7 +658,7 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 	idRaw, _ := json.Marshal(idOnly)
 	byID, _, err := r.resourceCall(ctx, typeID, protocol.OpRead, protocol.ResourceRequest{Prior: idRaw})
 	if err == nil {
-		_, err = link.CheckResourceState(def, byID.State)
+		_, err = checkState(def, byID.State)
 	}
 	if err == nil {
 		err = sameStable(def, state, byID.State)
@@ -662,7 +669,7 @@ func (r *runner) resource(ctx context.Context, typeID string) {
 		id := fmt.Sprint(r.created[typeID][def.Identity.Attributes[0]])
 		imp, _, err := r.resourceCall(ctx, typeID, protocol.OpImport, protocol.ResourceRequest{ImportID: id})
 		if err == nil {
-			_, err = link.CheckResourceState(def, imp.State)
+			_, err = checkState(def, imp.State)
 		}
 		if err == nil {
 			err = sameStable(def, state, imp.State)
@@ -692,8 +699,33 @@ func identity(def *schema.Resource, st map[string]any) string {
 	return strings.Join(parts, "/")
 }
 
+// checkState checks a state returned by the gateway: write-only attributes
+// must be null, then the state must conform to the schema. The write-only
+// check runs on the raw bytes because link.CheckResourceState blanks those
+// attributes. Values are never printed.
+func checkState(def *schema.Resource, raw json.RawMessage) (json.RawMessage, error) {
+	if err := checkWriteOnlyNull(def, raw); err != nil {
+		return nil, err
+	}
+	return link.CheckResourceState(def, raw)
+}
+
+func checkWriteOnlyNull(def *schema.Resource, raw json.RawMessage) error {
+	m := decodeMap(raw)
+	var leaked []string
+	for _, name := range sortedKeys(def.Attributes) {
+		if def.Attributes[name].WriteOnly && m[name] != nil {
+			leaked = append(leaked, strconv.Quote(name))
+		}
+	}
+	if len(leaked) == 0 {
+		return nil
+	}
+	return fmt.Errorf("write-only attribute(s) %s must be null in responses, but the gateway returned a value (not shown)", strings.Join(leaked, ", "))
+}
+
 func (r *runner) validState(name string, def *schema.Resource, raw, planned json.RawMessage, unknown []string) (json.RawMessage, bool) {
-	full, err := link.CheckResourceState(def, raw)
+	full, err := checkState(def, raw)
 	if err == nil {
 		err = link.CheckPlannedPreserved(def.Attributes, planned, unknown, full)
 	}

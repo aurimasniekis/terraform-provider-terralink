@@ -30,7 +30,7 @@ Lifecycle checks create, update, import and delete real objects. Point the suite
 | Schema | The schema endpoint serves a valid definition (skipped if not served) |
 | Handshake | Accepts the contract under test, and rejects an unknown digest with `409 incompatible_contract` |
 | Errors | Unknown Link → `404` with diagnostics; malformed JSON and unknown request fields → `400 invalid_argument` |
-| Each resource with a fixture | Rejects an unknown contract; create returns a state that conforms to the schema and keeps every planned value; an idempotent create retried with the same key returns the same instance; `lookup` finds the instance by natural key; read returns it with unchanged identity and stable attributes; update keeps planned values; import by identity; delete; read after delete is `not_found`; deleting again succeeds or is `not_found` |
+| Each resource with a fixture | Rejects an unknown contract; create returns a state that conforms to the schema and keeps every planned value; an idempotent create retried with the same key returns the same instance; `lookup` finds the instance by natural key; read returns it with unchanged identity and stable attributes; update keeps planned values; write-only attributes are null in every returned state (create, update, read, import, lookup), and the report names an offending attribute without printing its value; import by identity; delete; read after delete is `not_found`; deleting again succeeds or is `not_found` |
 | Each data source with a fixture | The state conforms and keeps configured values |
 | Asynchronous types | Pending operations answer `202` with an `operation`, and polling finishes them |
 
@@ -55,6 +55,7 @@ Fixtures give the configuration for each type. Without a fixture, a type only ge
 - Values are configuration as a user would write it. The suite plans them as the provider does, applying defaults and marking computed attributes unknown.
 - `"${<resource type>.<attribute>}"` refers to an attribute of an instance the suite created, for example a data source that looks up a created resource.
 - `update` is skipped for types without `lifecycle.update`.
+- A [write-only](./schema.md#write-only-attributes) attribute goes in the fixture like any other value. The suite sends it in `config` only, and `planned` and `prior` hold null, as Terraform does.
 
 ## In Go tests
 
