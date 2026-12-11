@@ -3,7 +3,7 @@ module github.com/aurimasniekis/terraform-provider-terralink/sdk/adapters/fiber
 go 1.26.0
 
 require (
-	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.0.0-00010101000000-000000000000
+	github.com/aurimasniekis/terraform-provider-terralink/sdk v0.1.0
 	github.com/gofiber/fiber/v3 v3.7.0
 )
 
@@ -24,6 +24,3 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
-
-// Until the SDK is tagged, build against the copy in this repository.
-replace github.com/aurimasniekis/terraform-provider-terralink/sdk => ../..
