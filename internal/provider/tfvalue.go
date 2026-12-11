@@ -8,8 +8,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/aurimasniekis/terraform-provider-terralink/sdk/schema"
 )
 
 // numberPrecision matches Terraform's arbitrary-precision numbers.
@@ -262,21 +266,40 @@ func getAttr(obj tftypes.Value, name string) (tftypes.Value, bool) {
 	return v, ok
 }
 
+// inconsistency is a planned value that a gateway response changed. Its
+// Pointer names the deepest differing element; the values are kept so the
+// diagnostic can print them (redacted for sensitive attributes).
+type inconsistency struct {
+	Pointer  string
+	Reason   string
+	Planned  tftypes.Value
+	Returned tftypes.Value
+}
+
+func (e *inconsistency) Error() string {
+	return displayPath(e.Pointer) + ": " + e.Reason
+}
+
+func inconsistent(ptr, reason string, planned, returned tftypes.Value) *inconsistency {
+	return &inconsistency{Pointer: ptr, Reason: reason, Planned: planned, Returned: returned}
+}
+
 // checkConsistent verifies that every known value in planned is unchanged in
 // actual, mirroring Terraform's own "inconsistent result after apply" rule
-// so failures can be reported with the Link and attribute named.
+// so failures can be reported with the Link and attribute named. A failure
+// is an *inconsistency at the deepest differing element.
 func checkConsistent(planned, actual tftypes.Value, path string) error {
 	if !planned.IsKnown() {
 		return nil
 	}
 	if planned.IsNull() {
 		if !actual.IsNull() {
-			return fmt.Errorf("%s: planned null, gateway returned a value", displayPath(path))
+			return inconsistent(path, "planned null, gateway returned a value", planned, actual)
 		}
 		return nil
 	}
 	if actual.IsNull() || !actual.IsKnown() {
-		return fmt.Errorf("%s: planned a value, gateway returned null", displayPath(path))
+		return inconsistent(path, "planned a value, gateway returned null", planned, actual)
 	}
 	t := planned.Type()
 	switch {
@@ -285,7 +308,7 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 		_ = planned.As(&pe)
 		_ = actual.As(&ae)
 		if len(pe) != len(ae) {
-			return fmt.Errorf("%s: planned %d elements, gateway returned %d", displayPath(path), len(pe), len(ae))
+			return inconsistent(path, fmt.Sprintf("planned %d elements, gateway returned %d", len(pe), len(ae)), planned, actual)
 		}
 		for i := range pe {
 			if err := checkConsistent(pe[i], ae[i], path+"/"+strconv.Itoa(i)); err != nil {
@@ -298,7 +321,7 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 		_ = planned.As(&pm)
 		_ = actual.As(&am)
 		if t.Is(tftypes.Map{}) && len(pm) != len(am) {
-			return fmt.Errorf("%s: planned %d map entries, gateway returned %d", displayPath(path), len(pm), len(am))
+			return inconsistent(path, fmt.Sprintf("planned %d map entries, gateway returned %d", len(pm), len(am)), planned, actual)
 		}
 		keys := make([]string, 0, len(pm))
 		for k := range pm {
@@ -308,7 +331,7 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 		for _, k := range keys {
 			av, ok := am[k]
 			if !ok {
-				return fmt.Errorf("%s/%s: missing from gateway response", displayPath(path), k)
+				return inconsistent(path+"/"+escapePointer(k), "missing from gateway response", pm[k], tftypes.NewValue(pm[k].Type(), nil))
 			}
 			if err := checkConsistent(pm[k], av, path+"/"+escapePointer(k)); err != nil {
 				return err
@@ -320,15 +343,66 @@ func checkConsistent(planned, actual tftypes.Value, path string) error {
 			return nil
 		}
 		if !planned.Equal(actual) {
-			return fmt.Errorf("%s: planned set differs from the gateway response", displayPath(path))
+			return inconsistent(path, "planned set differs from the gateway response", planned, actual)
 		}
 		return nil
 	}
 	if !planned.Equal(actual) {
-		// Values are deliberately not printed: they may be sensitive.
-		return fmt.Errorf("%s: the gateway returned a different value than planned", displayPath(path))
+		return inconsistent(path, "the gateway returned a different value than planned", planned, actual)
 	}
 	return nil
+}
+
+// maxPrintedValue caps how much of a collection is printed in a diagnostic.
+const maxPrintedValue = 2048
+
+// sensitivePlaceholder replaces the values of sensitive and write-only
+// attributes in diagnostics.
+const sensitivePlaceholder = "(sensitive value)"
+
+// describe renders a planned/returned pair for a diagnostic. Scalars are
+// printed in full and collections capped. A pointer under a sensitive or
+// write-only attribute, or one whose safe prefix is shorter than the pointer
+// (a map key or set position below such an attribute), prints the placeholder
+// for both sides, including null: even nullness is not revealed.
+func (e *inconsistency) describe(attrs map[string]*schema.Attribute) string {
+	w := walkPointerFull(path.Empty(), attrs, e.Pointer)
+	if w.redact || len(w.safe) < len(e.Pointer) {
+		return "planned " + sensitivePlaceholder + ", returned " + sensitivePlaceholder
+	}
+	return fmt.Sprintf("planned %s, returned %s", displayValue(e.Planned, attrs, e.Pointer), displayValue(e.Returned, attrs, e.Pointer))
+}
+
+// safePointer is the pointer cut at the first sensitive or write-only
+// attribute, so map keys below it are never printed.
+func (e *inconsistency) safePointer(attrs map[string]*schema.Attribute) string {
+	return walkPointerFull(path.Empty(), attrs, e.Pointer).safe
+}
+
+func displayValue(v tftypes.Value, attrs map[string]*schema.Attribute, ptr string) string {
+	switch {
+	case !v.IsKnown():
+		return "(unknown)"
+	case v.IsNull():
+		return "null"
+	}
+	raw, _, err := toWire(v, nil)
+	if err != nil {
+		return "(unprintable value)"
+	}
+	raw, ok := redactWire(raw, attrs, ptr)
+	if !ok {
+		return sensitivePlaceholder
+	}
+	s := string(raw)
+	if len(s) > maxPrintedValue && !v.Type().Is(tftypes.String) && !v.Type().Is(tftypes.Number) && !v.Type().Is(tftypes.Bool) {
+		cut := maxPrintedValue
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		return fmt.Sprintf("%s... (truncated, %d bytes)", s[:cut], len(s))
+	}
+	return s
 }
 
 func displayPath(p string) string {
@@ -336,4 +410,119 @@ func displayPath(p string) string {
 		return "value"
 	}
 	return "attribute " + strings.ReplaceAll(strings.TrimPrefix(p, "/"), "/", ".")
+}
+
+// redactWire replaces every sensitive or write-only field, at any depth,
+// inside the wire JSON of the value found at ptr. Scalars are returned as
+// they are. It reports false when the value cannot be redacted safely.
+func redactWire(raw []byte, attrs map[string]*schema.Attribute, ptr string) ([]byte, bool) {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, false
+	}
+	switch v.(type) {
+	case map[string]any, []any:
+	default:
+		return raw, true
+	}
+	a, inElem := attrAt(attrs, ptr)
+	if a == nil {
+		// Not resolvable to a schema attribute: do not print structure.
+		return nil, false
+	}
+	var out any
+	if inElem {
+		out = redactObjectValue(a.Attributes, v)
+	} else {
+		out = redactAttrValue(a, v)
+	}
+	b, err := json.Marshal(out)
+	return b, err == nil
+}
+
+// attrAt resolves a JSON Pointer to the attribute whose value (or, with
+// inElem, one element of whose nested collection) lives there.
+func attrAt(attrs map[string]*schema.Attribute, ptr string) (*schema.Attribute, bool) {
+	unescape := func(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "~1", "/"), "~0", "~") }
+	parts := strings.Split(strings.TrimPrefix(ptr, "/"), "/")
+	a := attrs[unescape(parts[0])]
+	if a == nil {
+		return nil, false
+	}
+	inElem := false
+	for _, seg := range parts[1:] {
+		if a.Type != schema.TypeNested {
+			return a, false
+		}
+		if inElem || a.Nesting == schema.NestingSingle || a.Nesting == "" {
+			child := a.Attributes[unescape(seg)]
+			if child == nil {
+				return nil, false
+			}
+			a, inElem = child, false
+			continue
+		}
+		if a.Nesting == schema.NestingSet {
+			return a, false
+		}
+		inElem = true
+	}
+	return a, inElem
+}
+
+func redactAttrValue(a *schema.Attribute, v any) any {
+	if v == nil {
+		return nil
+	}
+	if a.Sensitive || a.WriteOnly {
+		return sensitivePlaceholder
+	}
+	if a.Type != schema.TypeNested {
+		return v
+	}
+	switch a.Nesting {
+	case schema.NestingList, schema.NestingSet:
+		arr, ok := v.([]any)
+		if !ok {
+			return sensitivePlaceholder
+		}
+		out := make([]any, len(arr))
+		for i, e := range arr {
+			out[i] = redactObjectValue(a.Attributes, e)
+		}
+		return out
+	case schema.NestingMap:
+		m, ok := v.(map[string]any)
+		if !ok {
+			return sensitivePlaceholder
+		}
+		out := make(map[string]any, len(m))
+		for k, e := range m {
+			out[k] = redactObjectValue(a.Attributes, e)
+		}
+		return out
+	}
+	return redactObjectValue(a.Attributes, v)
+}
+
+func redactObjectValue(attrs map[string]*schema.Attribute, v any) any {
+	if v == nil {
+		return nil
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		if _, isArr := v.([]any); isArr {
+			return sensitivePlaceholder
+		}
+		return v
+	}
+	out := make(map[string]any, len(m))
+	for k, e := range m {
+		if sub := attrs[k]; sub != nil {
+			out[k] = redactAttrValue(sub, e)
+		} else {
+			out[k] = sensitivePlaceholder
+		}
+	}
+	return out
 }

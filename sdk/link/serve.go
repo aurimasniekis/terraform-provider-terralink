@@ -65,7 +65,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "create handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "create handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpRead:
@@ -74,7 +74,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return nil, handlerError(herr)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "read handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "read handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpUpdate:
@@ -86,7 +86,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "update handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "update handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpDelete:
@@ -118,7 +118,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return pendingOr(rt, typeID, herr, planned)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "poll handler returned no response for a finished %s", req.Operation)
+			return nil, Errorf(protocol.CodeContractViolation, "poll handler returned no response for a finished %s", req.Operation)
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpLookup:
@@ -130,7 +130,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return nil, handlerError(herr)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "find handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "find handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	case protocol.OpImport:
@@ -145,7 +145,7 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 			return nil, handlerError(herr)
 		}
 		if resp == nil {
-			return nil, Errorf(protocol.CodeInternal, "import handler returned no response")
+			return nil, Errorf(protocol.CodeContractViolation, "import handler returned no response")
 		}
 		state, private = resp.State, resp.Private
 	default:
@@ -154,16 +154,20 @@ func (f *Frozen) ServeResource(ctx context.Context, typeID, op string, req *prot
 
 	raw, err := encodeState(rt.def.Attributes, state, true)
 	if err != nil {
-		return nil, Errorf(protocol.CodeInternal, "%s handler for %q returned invalid state: %v", op, typeID, err)
+		return nil, Errorf(protocol.CodeContractViolation, "%s handler for %q returned invalid state: %v", op, typeID, err)
 	}
 	if op == protocol.OpCreate || op == protocol.OpUpdate || op == protocol.OpLookup || op == protocol.OpPoll {
-		if err := checkConsistent(rt.def.Attributes, planned, raw, false); err != nil {
-			return nil, Errorf(protocol.CodeInternal, "%s handler for %q changed a planned value: %v", op, typeID, err)
+		m, err := checkConsistent(rt.def.Attributes, planned, raw, false)
+		if err != nil {
+			return nil, Errorf(protocol.CodeContractViolation, "%s handler for %q returned invalid state: %v", op, typeID, err)
+		}
+		if m != nil {
+			return nil, m.violation(fmt.Sprintf("%s handler for %q changed a planned value", op, typeID))
 		}
 	}
 	privRaw, err := encodePrivate(private)
 	if err != nil {
-		return nil, Errorf(protocol.CodeInternal, "%s handler for %q returned invalid private data: %v", op, typeID, err)
+		return nil, Errorf(protocol.CodeContractViolation, "%s handler for %q returned invalid private data: %v", op, typeID, err)
 	}
 	return &protocol.ResourceResponse{State: raw, Private: privRaw}, nil
 }
@@ -189,14 +193,18 @@ func (f *Frozen) ServeDataSource(ctx context.Context, typeID string, req *protoc
 		return nil, handlerError(herr)
 	}
 	if resp == nil {
-		return nil, Errorf(protocol.CodeInternal, "data source handler returned no response")
+		return nil, Errorf(protocol.CodeContractViolation, "data source handler returned no response")
 	}
 	raw, err := encodeState(dt.def.Attributes, resp.State, false)
 	if err != nil {
-		return nil, Errorf(protocol.CodeInternal, "data source handler for %q returned invalid state: %v", typeID, err)
+		return nil, Errorf(protocol.CodeContractViolation, "data source handler for %q returned invalid state: %v", typeID, err)
 	}
-	if err := checkConsistent(dt.def.Attributes, config, raw, true); err != nil {
-		return nil, Errorf(protocol.CodeInternal, "data source handler for %q changed a configured value: %v", typeID, err)
+	m, err := checkConsistent(dt.def.Attributes, config, raw, true)
+	if err != nil {
+		return nil, Errorf(protocol.CodeContractViolation, "data source handler for %q returned invalid state: %v", typeID, err)
+	}
+	if m != nil {
+		return nil, m.violation(fmt.Sprintf("data source handler for %q changed a configured value", typeID))
 	}
 	return &protocol.DataSourceResponse{State: raw}, nil
 }
@@ -386,7 +394,7 @@ func checkValueMode(a *schema.Attribute, t *schema.TypeSpec, v any, p string, st
 			return fmt.Errorf("%s: expected integer, got %T", p, v)
 		}
 		if _, err := n.Int64(); err != nil {
-			return fmt.Errorf("%s: %s is not a 64-bit integer", p, n)
+			return fmt.Errorf("%s: not a 64-bit integer", p)
 		}
 	case schema.TypeNumber:
 		n, ok := v.(json.Number)
@@ -394,7 +402,7 @@ func checkValueMode(a *schema.Attribute, t *schema.TypeSpec, v any, p string, st
 			return fmt.Errorf("%s: expected number, got %T", p, v)
 		}
 		if _, ok := new(big.Float).SetString(string(n)); !ok {
-			return fmt.Errorf("%s: invalid number %s", p, n)
+			return fmt.Errorf("%s: invalid number", p)
 		}
 	case schema.TypeList, schema.TypeSet:
 		arr, ok := v.([]any)
@@ -489,37 +497,20 @@ func checkInput(attrs map[string]*schema.Attribute, o value.Object, what string)
 	return nil
 }
 
-// checkConsistent verifies that every known planned top-level value is
-// returned unchanged. Attributes containing unknown values are skipped. For
-// data sources (config input), null computed attributes are outputs and are
-// skipped too.
-func checkConsistent(attrs map[string]*schema.Attribute, planned value.Object, stateRaw json.RawMessage, nullComputedIsOutput bool) error {
+// checkConsistent verifies that every known planned value, at any depth,
+// is returned unchanged, and reports the deepest differing element. Elements
+// that are unknown in the plan are skipped. For data sources (config
+// input), null computed attributes are outputs and are skipped too.
+func checkConsistent(attrs map[string]*schema.Attribute, planned value.Object, stateRaw json.RawMessage, nullComputedIsOutput bool) (*mismatch, error) {
 	if planned.IsNull() {
-		return nil
-	}
-	pm, err := planned.Map()
-	if err != nil {
-		return err
+		return nil, nil
 	}
 	sv, err := decodeGeneric(stateRaw)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	sm := sv.(map[string]any)
-	for _, name := range sortedKeys(attrs) {
-		ptr := "/" + name
-		if planned.IsUnknown(ptr) || hasUnknownBelow(planned, ptr) {
-			continue
-		}
-		pv, present := pm[name]
-		if !present || (nullComputedIsOutput && pv == nil && attrs[name].Computed) {
-			continue
-		}
-		if !equalValues(attrs[name].Spec(), pv, sm[name]) {
-			return fmt.Errorf("attribute %q: planned %s, returned %s", name, short(pv), short(sm[name]))
-		}
-	}
-	return nil
+	sm, _ := sv.(map[string]any)
+	return firstMismatch(attrs, planned, sm, nullComputedIsOutput), nil
 }
 
 func hasUnknownBelow(o value.Object, ptr string) bool {
@@ -529,14 +520,6 @@ func hasUnknownBelow(o value.Object, ptr string) bool {
 		}
 	}
 	return false
-}
-
-func short(v any) string {
-	b, _ := json.Marshal(v)
-	if len(b) > 80 {
-		return string(b[:77]) + "..."
-	}
-	return string(b)
 }
 
 // equalValues compares wire values: numbers numerically, sets ignoring order.
@@ -637,10 +620,10 @@ func pendingOr(rt *resourceType, typeID string, herr error, planned value.Object
 		return nil, handlerError(herr)
 	}
 	if rt.poller == nil || !rt.def.Lifecycle.Async {
-		return nil, Errorf(protocol.CodeInternal, "handler for %q returned a pending operation, but the resource does not declare lifecycle.async", typeID)
+		return nil, Errorf(protocol.CodeContractViolation, "handler for %q returned a pending operation, but the resource does not declare lifecycle.async", typeID)
 	}
 	if p.ID == "" {
-		return nil, Errorf(protocol.CodeInternal, "handler for %q returned a pending operation without an id", typeID)
+		return nil, Errorf(protocol.CodeContractViolation, "handler for %q returned a pending operation without an id", typeID)
 	}
 	resp := &protocol.ResourceResponse{Operation: &protocol.Operation{ID: p.ID, Message: p.Message}}
 	if p.PollAfter > 0 {
@@ -701,11 +684,18 @@ func CheckDataSourceState(def *schema.DataSource, raw json.RawMessage) (json.Raw
 }
 
 // CheckPlannedPreserved reports whether every known top-level value of
-// planned (with unknownPaths) is returned unchanged in state.
+// planned (with unknownPaths) is returned unchanged in state, at any depth.
 func CheckPlannedPreserved(attrs map[string]*schema.Attribute, planned json.RawMessage, unknownPaths []string, state json.RawMessage) error {
 	p, err := value.FromJSON(planned, unknownPaths)
 	if err != nil {
 		return err
 	}
-	return checkConsistent(attrs, p, state, false)
+	m, err := checkConsistent(attrs, p, state, false)
+	if err != nil {
+		return err
+	}
+	if m != nil {
+		return fmt.Errorf("planned value changed at %s: %s", m.Pointer, m.detail())
+	}
+	return nil
 }

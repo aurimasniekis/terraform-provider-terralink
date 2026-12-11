@@ -39,6 +39,19 @@ The gateway at `endpoint` does not serve the contract your project uses. TerraLi
 
 The definitions changed between `terraform plan -out` and `terraform apply`: the cache was refreshed, or the pin or source changed. Run `terraform plan` again to review the changes under the new contract.
 
+## "… changed a planned value" (error code `contract_violation`)
+
+The Link gateway returned a state that differs from what Terraform planned, or a state that does not match the Link's schema. This is a bug in the gateway, not in your configuration. The error is attached to the differing attribute, and its detail names the JSON Pointer of the deepest differing element and both values, for example:
+
+```text
+Error: Foo changed a planned value
+  with foo_rule.example, on main.tf line 3, in resource "foo_rule" "example":
+  After create of foo_rule, the gateway changed a planned value at /rules/0/priority: planned null, returned "high".
+  Error code: contract_violation
+```
+
+Values of sensitive and write-only attributes are never printed (a sensitive value shows as `(sensitive value)`), and a whole list, map or set is printed up to 2 KiB. Send the pointer and values to the Link's owner: the gateway must store configured values exactly as given, and fill in only attributes Terraform reported as unknown.
+
 ## "… uses a provider configuration for another Link"
 
 Each provider configuration serves one Link. Add an alias with the right `link` and select it with `provider = tl.<alias>`.

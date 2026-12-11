@@ -8,19 +8,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - The contract digest no longer covers documentation ([ADR 0013](docs/architecture/adr/0013-digest-excludes-docs.md)). It is the SHA-256 of the canonical *contract form*: the document without descriptions, examples, notes, deprecation messages and Link name or support details. A documentation fix now keeps the contract. **Every digest changes once**: re-pin `digest` values and refresh `.terralink.cache` (`TERRALINK_REFRESH=all`). Implementations in other languages must apply the contract form; the canonical vectors include it.
 
-### Provider
-
-- Update plans keep the prior value of unconfigured `keep_prior` attributes, so service defaults and derived values no longer show `(known after apply)` on every change. Create and replacement plans are unchanged, and Links that don't use `keep_prior` plan exactly as before.
-- Destroy plans for `lifecycle.detach_on_delete` types warn that the object remains in the service.
-
 ### Schema format
 
 - `keep_prior` (with optional `unless_changed`): update plans keep the prior value of an unconfigured computed attribute instead of showing `(known after apply)` ([ADR 0012](docs/architecture/adr/0012-prior-values-secrets-versions-detach.md)).
 - `lifecycle.detach_on_delete`: the type's delete only detaches, and the object remains. `terralink diff` reports adding or removing it as a warning; `docgen` documents both fields.
 - Definitions that use either field need provider 0.2.0 or later.
 
-### SDK
+### Protocol and SDK
 
+- A new error code, `contract_violation` (HTTP 500, never retried), reports a gateway result that breaks the Link contract: an unknown attribute, a wrong type, a null required value, or a changed planned value. The SDK used `internal` for these before, so anything matching `internal` from SDK gateways for this case sees the new code.
+- The SDK compares planned and returned values at any depth. A changed planned value is reported at the deepest differing element, with its JSON Pointer in `path` and both values in the detail (`planned null, returned "high"`). Scalars are printed in full and whole collections up to 2 KiB. Sensitive values print as `(sensitive value)` and write-only values are never read or printed. `link.CheckPlannedPreserved` uses the same check.
 - `link.CarryPrior` keeps values the service returns only once (such as a signing secret) across read and update, and `link.VersionChanged` implements the rule for version-driven actions: act only when a version changes from one non-null value to another, so an import followed by an apply does not repeat the action.
 - `linktest` plans `keep_prior` attributes like the provider.
 - The conformance suite plans `keep_prior` attributes like the provider, so a gateway that changes a kept value on update fails "update keeps planned values". For `lifecycle.detach_on_delete` types it skips "read after delete is not_found" and lists the instance as left in place by design.
@@ -28,8 +25,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The conformance suite supports write-only attributes. It sends their values in `config` only, plans and passes them as null, and fails a gateway that returns a value for one, naming the attribute without printing the value.
 - New `link.PermissionDenied` and `link.Unauthenticated` helpers answer with the existing `permission_denied` (403) and `unauthenticated` (401) codes.
 - A definition with a field this version does not know now fails with a hint to upgrade the TerraLink provider or the `terralink` CLI, instead of only the bare unknown-field error.
-
 - The conformance suite and `terralink conformance` now delete every object they created, even when a contract check fails mid-case or the run is cancelled. Cleanup failures are reported in their own section and fail the run.
+
+### Provider
+
+- Update plans keep the prior value of unconfigured `keep_prior` attributes, so service defaults and derived values no longer show `(known after apply)` on every change. Create and replacement plans are unchanged, and Links that don't use `keep_prior` plan exactly as before.
+- Destroy plans for `lifecycle.detach_on_delete` types warn that the object remains in the service.
+- The "changed a planned value" error now names the nested attribute, attaches to it (lists, maps and nested attributes; a set element attaches to the set), prints the planned and returned values with the same redaction, and shows `contract_violation` as its error code. Gateway diagnostics with a nested `path` attach to the nested attribute too.
 
 ### Release
 

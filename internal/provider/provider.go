@@ -254,7 +254,7 @@ func (p *Provider) Configure(ctx context.Context, req provider.ConfigureRequest,
 	}
 	ctx = tflog.SetField(ctx, "terralink_link", l.ID())
 	if _, err := c.Handshake(ctx); err != nil {
-		addClientError(&resp.Diagnostics, path.Empty(), fmt.Sprintf("Cannot use %s at %s", l.Name(), c.Endpoint()), err, l)
+		addClientError(&resp.Diagnostics, path.Empty(), fmt.Sprintf("Cannot use %s at %s", l.Name(), c.Endpoint()), err, l, nil)
 		return
 	}
 	tflog.Info(ctx, "TerraLink provider configured", map[string]any{

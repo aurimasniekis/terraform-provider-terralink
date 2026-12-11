@@ -974,7 +974,8 @@
               "unavailable",
               "incompatible_contract",
               "unsupported",
-              "internal"
+              "internal",
+              "contract_violation"
             ]
           },
           "summary": {

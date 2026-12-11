@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -71,7 +72,7 @@ func (d *linkDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	}
 	out, err := d.inst.client.DataSource(ctx, "read "+d.dt.typeName, d.dt.typeID, &protocol.DataSourceRequest{Config: cfg, UnknownPaths: unknown})
 	if err != nil {
-		addClientError(&resp.Diagnostics, path.Empty(), "Failed to read "+d.dt.typeName, err, d.dt.link)
+		addClientError(&resp.Diagnostics, path.Empty(), "Failed to read "+d.dt.typeName, err, d.dt.link, d.dt.def.Attributes)
 		return
 	}
 	v, err := fromWire(out.State, d.dt.tfType)
@@ -81,8 +82,18 @@ func (d *linkDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 	if err := checkDataSourceConsistent(d.dt.def, req.Config.Raw, v); err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("%s changed a configured value", d.dt.link.Name()),
-			fmt.Sprintf("Reading %s: %v. This is a bug in the Link gateway.", d.dt.typeName, err))
+		summary := fmt.Sprintf("%s changed a configured value", d.dt.link.Name())
+		detail := fmt.Sprintf("Reading %s: %v. This is a bug in the Link gateway.", d.dt.typeName, err)
+		var inc *inconsistency
+		if errors.As(err, &inc) {
+			detail = fmt.Sprintf("Reading %s, the gateway changed a configured value at %s: %s. This is a bug in the Link gateway.\n\nError code: contract_violation",
+				d.dt.typeName, inc.safePointer(d.dt.def.Attributes), inc.describe(d.dt.def.Attributes))
+			if p, ok := pointerToPath(path.Empty(), d.dt.def.Attributes, inc.Pointer); ok {
+				resp.Diagnostics.AddAttributeError(p, summary, detail)
+				return
+			}
+		}
+		resp.Diagnostics.AddError(summary, detail)
 		return
 	}
 	resp.State.Raw = v
