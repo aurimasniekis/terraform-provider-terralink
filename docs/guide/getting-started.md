@@ -2,15 +2,17 @@
 
 This walkthrough runs Foo Link, the reference Link, locally and manages a widget with Terraform. It takes about five minutes.
 
-::: warning Pre-release
-The provider address is `aurimasniekis/terralink`, but no release has been published to the registry yet. Until then, install a local build with a Terraform `dev_overrides` configuration, as shown below.
+::: warning Early 0.x release
+TerraLink is an early 0.x release for evaluation and pilots, not production-ready. The provider is on the Terraform Registry as `aurimasniekis/terralink`.
 :::
 
-**You need:** Go 1.26+, Terraform 1.6+ (verified with 1.17.0), and a clone of the repository.
+**You need:** Go 1.26+, Terraform 1.6+ (verified with 1.17.0), and a clone of the repository (for the Foo Link gateway).
 
-## 1. Build the provider
+## 1. Install the provider
 
-From the repository root:
+The provider comes from the Terraform Registry. Terraform installs it in step 5 with `terraform init`, so there is nothing to do here.
+
+If you want to run a local build instead, for example to try an unreleased change, use a development override. From the repository root:
 
 ```sh
 go build -o "$PWD/bin/terraform-provider-terralink" .
@@ -25,6 +27,8 @@ provider_installation {
 EOF
 export TF_CLI_CONFIG_FILE="$PWD/bin/terraformrc"
 ```
+
+With an override, skip `terraform init` in step 5.
 
 ## 2. Start Foo Link
 
@@ -51,7 +55,10 @@ Create `main.tf` in the same directory:
 ```hcl
 terraform {
   required_providers {
-    tl = { source = "aurimasniekis/terralink" }
+    tl = {
+      source  = "aurimasniekis/terralink"
+      version = "~> 0.1"
+    }
   }
 }
 
@@ -73,9 +80,8 @@ resource "tl_foo_widget" "example" {
 
 ## 5. Apply
 
-With `dev_overrides`, skip `terraform init`:
-
 ```sh
+terraform init
 export TF_VAR_foo_api_token=dev-token
 terraform apply
 ```

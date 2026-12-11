@@ -3,7 +3,7 @@
 `terralink conformance` tests a running gateway against protocol v1 from the outside. It speaks HTTP only, so it works for gateways in any language, not only those built with the Go SDK.
 
 ```sh
-# From a checkout of the repository (no release has been published yet):
+# From a checkout of the repository:
 go build -o terralink ./cmd/terralink
 
 ./terralink conformance \

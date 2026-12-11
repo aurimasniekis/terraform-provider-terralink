@@ -44,7 +44,7 @@ The service describes its resources **once**, as data, and serves a small protoc
 | Plan and apply pinned to one API contract | ✅ Digest-checked | ✅ Provider version | ❌ |
 | Safe retries, async operations, lost-response recovery | ✅ In the protocol | Hand-written per provider | ❌ Usually none |
 | Signing keys and Registry listings to maintain | One, shared | One per service | One, shared |
-| Maturity | ⚠️ Pre-release | Proven | Varies |
+| Maturity | ⚠️ Early 0.x | Proven | Varies |
 
 ## When TerraLink is the right choice
 
@@ -57,7 +57,7 @@ The service describes its resources **once**, as data, and serves a small protoc
 
 - **You already have a well-maintained provider.** There is no reason to replace it.
 - **You need behaviour the schema cannot express**, such as cross-attribute plan logic or custom diff suppression. TerraLink covers the common cases (validators, defaults, replace-on-change, stable computed values, write-only values, migrations), deliberately and declaratively. A hand-written provider can do anything.
-- **You need it in production today, with a support guarantee.** TerraLink has not had its first release yet. See the [project status](../project/status.md).
+- **You need it in production today, with a support guarantee.** TerraLink is an early 0.x release for evaluation and pilots, not production-ready. See the [project status](../project/status.md).
 - **You use OpenTofu.** It may work, since TerraLink uses the standard plugin protocol, but it is not tested.
 
 ## What it costs

@@ -4,7 +4,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## Unreleased
 
-Nothing has been released yet. The first release will include:
+## [0.1.0] - 2026-12-11
+
+The first release. It is an early 0.x release for evaluation and pilots, not production-ready: before 1.0, minor versions may change the protocol, the schema format or the provider configuration. The provider is published on the Terraform Registry as `aurimasniekis/terralink`. The SDK module is tagged `sdk/v0.1.0`, and the fasthttp and Fiber adapter modules are tagged `v0.1.0` under `sdk/adapters/`.
+
+### Release and supply chain
+
+- Release archives for Linux (amd64, arm64, armv7), macOS, Windows and FreeBSD, with a GPG-signed `SHA256SUMS` and the Registry manifest.
+- The root module and the adapter modules require the tagged SDK `v0.1.0` instead of a local `replace`, so `go install github.com/aurimasniekis/terraform-provider-terralink/cmd/terralink@v0.1.0` works. Release binaries are built outside the workspace and record SDK `v0.1.0`.
+- GoReleaser ignores the `sdk/*` tags, so tagging the SDK does not start a provider release.
+- The Go toolchain is 1.27.5, which fixes the standard-library vulnerabilities reported against earlier 1.27 releases. The minimum supported Go is 1.26.
 
 ### Provider
 
@@ -36,3 +45,6 @@ Nothing has been released yet. The first release will include:
 ### Tooling
 
 - `terralink validate`, `diff`, `conformance` and `docs`.
+
+[Unreleased]: https://github.com/aurimasniekis/terraform-provider-terralink/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/aurimasniekis/terraform-provider-terralink/releases/tag/v0.1.0
