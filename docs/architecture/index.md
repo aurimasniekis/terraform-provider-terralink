@@ -101,3 +101,7 @@ The computed `terralink_contract` attribute uses Terraform core's own consistenc
 - [ADR 0007: Canonical JSON (RFC 8785) digests and safe numbers](./adr/0007-canonical-digest.md)
 - [ADR 0008: Configurable type prefix](./adr/0008-type-prefix.md)
 - [ADR 0009: Conservative write retries](./adr/0009-write-retries.md)
+- [ADR 0010: Asynchronous operations and write recovery](./adr/0010-async-and-recovery.md)
+- [ADR 0011: Write-only attributes and resource identity](./adr/0011-newer-terraform-features.md)
+- [ADR 0012: Prior values at plan time, once-returned secrets, version-driven actions and detaching deletes](./adr/0012-prior-values-secrets-versions-detach.md)
+- [ADR 0013: The contract digest excludes documentation](./adr/0013-digest-excludes-docs.md)

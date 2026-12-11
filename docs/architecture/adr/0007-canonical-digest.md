@@ -1,6 +1,6 @@
 # ADR 0007: Canonical JSON (RFC 8785) digests and safe numbers
 
-**Status:** Accepted
+**Status:** Accepted. Amended by [ADR 0013](./0013-digest-excludes-docs.md): the digest is computed over the document without its documentation members.
 
 ## Context
 
