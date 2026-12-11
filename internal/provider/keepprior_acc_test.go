@@ -29,6 +29,8 @@ func known(attr, want string) plancheck.PlanCheck {
 	return plancheck.ExpectKnownValue("tl_ops_profile.p", tfjsonpath.New(attr), knownvalue.StringExact(want))
 }
 
+func knownString(want string) knownvalue.Check { return knownvalue.StringExact(want) }
+
 func unknown(attr string) plancheck.PlanCheck {
 	return plancheck.ExpectUnknownValue("tl_ops_profile.p", tfjsonpath.New(attr))
 }

@@ -21,6 +21,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### SDK
 
+- `link.CarryPrior` keeps values the service returns only once (such as a signing secret) across read and update, and `link.VersionChanged` implements the rule for version-driven actions: act only when a version changes from one non-null value to another, so an import followed by an apply does not repeat the action.
 - `linktest` plans `keep_prior` attributes like the provider.
 - The conformance suite plans `keep_prior` attributes like the provider, so a gateway that changes a kept value on update fails "update keeps planned values". For `lifecycle.detach_on_delete` types it skips "read after delete is not_found" and lists the instance as left in place by design.
 - `schema.ContractForm` returns the canonical contract form of a document. `terralink diff` no longer asks for a version bump when only documentation changed.
@@ -36,6 +37,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Documentation
 
+- Patterns for service defaults, normalised and derived values, secrets returned once and version-driven actions, each with the schema, a Go handler and the rule for other languages.
 - New Patterns page in the authoring guide: optimistic concurrency with a revision, mounting under a path prefix, and free-form JSON attributes. The installation guide explains `(unauthenticated)` and locking several platforms for filesystem mirrors.
 
 ## [0.1.0] - 2026-12-11

@@ -96,7 +96,7 @@ func (h *Jobs) Poll(ctx context.Context, req *link.PollRequest) (*link.PollRespo
 
 ### Revisions and other patterns
 
-For services that guard updates with a revision or `If-Match`, free-form JSON attributes and mounting under a path prefix, see [Patterns](./patterns.md).
+For services that guard updates with a revision or `If-Match`, free-form JSON attributes, mounting under a path prefix, service defaults, secrets the service returns once (`link.CarryPrior`) and version-driven actions (`link.VersionChanged`), see [Patterns](./patterns.md).
 
 ### Natural keys
 

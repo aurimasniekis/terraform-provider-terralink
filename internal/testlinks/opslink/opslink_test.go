@@ -51,6 +51,8 @@ func TestOpsGatewayConforms(t *testing.T) {
 			"profile": {Create: map[string]any{"name": "web"}, Update: map[string]any{"name": "web", "description": "d"}},
 			// detach_on_delete: read after delete is skipped by design.
 			"attachment": {Create: map[string]any{"target": "shared"}},
+			// A secret returned once: kept on an update that does not rotate.
+			"hook": {Create: map[string]any{"url": "https://example.com/a", "secret_version": 1}, Update: map[string]any{"url": "https://example.com/b", "secret_version": 1}},
 		}},
 	})
 	if rep.Failed() {

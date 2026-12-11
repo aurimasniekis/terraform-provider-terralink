@@ -142,6 +142,8 @@ resource "tl_db_user" "app" {
 
 The handler reads the value from `req.Config`. Planned and prior values are always null, and the SDK clears it from returned state.
 
+Send the value on create, and on update only when the version changes from one non-null value to another (`link.VersionChanged`). A change from null to a value, as after an import, only records the version. See [version-driven actions](./patterns.md#version-driven-actions).
+
 ### Free-form JSON
 
 There is no "any" or free-form object type. Use a `string` attribute that users fill with `jsonencode(...)`, and return it exactly as received. See [Patterns](./patterns.md#free-form-objects-and-json).

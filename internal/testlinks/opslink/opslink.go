@@ -40,6 +40,10 @@ type Store struct {
 	// attachments: id -> state; delete only detaches, so entries stay.
 	attachments map[string]map[string]any
 	attached    map[string]bool
+	// hooks: id -> url. The service returns a hook's signing secret only
+	// when it issues one and does not know the configured secret_version.
+	hooks   map[string]string
+	secretN int
 }
 
 type record struct {
@@ -55,7 +59,7 @@ type jobOp struct {
 
 // NewStore returns an empty store; operations finish after two polls.
 func NewStore() *Store {
-	return &Store{profiles: map[string]map[string]any{}, attachments: map[string]map[string]any{}, attached: map[string]bool{}, secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
+	return &Store{hooks: map[string]string{}, profiles: map[string]map[string]any{}, attachments: map[string]map[string]any{}, attached: map[string]bool{}, secrets: map[string]map[string]any{}, jobs: map[string]map[string]any{}, ops: map[string]*jobOp{}, buckets: map[string]map[string]any{}, records: map[string]record{}, pollsLeft: 2}
 }
 
 // SetPollsLeft sets how many polls new operations stay pending (-1 = until FinishAll).
@@ -387,6 +391,73 @@ func (a attachments) Delete(_ context.Context, req *link.DeleteRequest) error {
 	return nil
 }
 
+// --- hook: a secret returned once, rotated by a version ---
+
+type hooks struct{ s *Store }
+
+func (h hooks) issue() string { h.s.secretN++; return fmt.Sprintf("whsec-%d", h.s.secretN) }
+
+func (h hooks) Create(_ context.Context, req *link.CreateRequest) (*link.CreateResponse, error) {
+	m, _ := req.Planned.Map()
+	h.s.mu.Lock()
+	defer h.s.mu.Unlock()
+	m["id"] = h.s.newID("hook")
+	h.s.hooks[m["id"].(string)] = m["url"].(string)
+	m["signing_secret"] = h.issue() // create always issues a secret
+	return &link.CreateResponse{State: m}, nil
+}
+
+// state is what the service returns: no secret, no secret_version.
+func (h hooks) state(id string) (map[string]any, bool) {
+	url, ok := h.s.hooks[id]
+	return map[string]any{"id": id, "url": url}, ok
+}
+
+func (h hooks) Read(_ context.Context, req *link.ReadRequest) (*link.ReadResponse, error) {
+	id, _ := req.Prior.String("id")
+	h.s.mu.Lock()
+	defer h.s.mu.Unlock()
+	st, ok := h.state(id)
+	if !ok {
+		return nil, link.NotFound("hook %s", id)
+	}
+	link.CarryPrior(req.Prior, st, "signing_secret", "secret_version")
+	return &link.ReadResponse{State: st}, nil
+}
+
+func (h hooks) Update(_ context.Context, req *link.UpdateRequest) (*link.UpdateResponse, error) {
+	m, _ := req.Planned.Map()
+	id, _ := req.Prior.String("id")
+	h.s.mu.Lock()
+	defer h.s.mu.Unlock()
+	h.s.hooks[id] = m["url"].(string)
+	m["id"] = id
+	if link.VersionChanged(req.Prior, req.Planned, "secret_version") {
+		m["signing_secret"] = h.issue()
+	} else {
+		m["signing_secret"] = nil
+		link.CarryPrior(req.Prior, m, "signing_secret")
+	}
+	return &link.UpdateResponse{State: m}, nil
+}
+
+func (h hooks) Delete(_ context.Context, req *link.DeleteRequest) error {
+	id, _ := req.Prior.String("id")
+	h.s.mu.Lock()
+	defer h.s.mu.Unlock()
+	delete(h.s.hooks, id)
+	return nil
+}
+
+func (h hooks) Import(_ context.Context, req *link.ImportRequest) (*link.ImportResponse, error) {
+	h.s.mu.Lock()
+	defer h.s.mu.Unlock()
+	if st, ok := h.state(req.ID); ok {
+		return &link.ImportResponse{State: st}, nil // the secret cannot be recovered
+	}
+	return nil, link.NotFound("hook %s", req.ID)
+}
+
 // New freezes the Ops Link backed by s.
 func New(s *Store) (*link.Frozen, error) {
 	str := func(req, comp bool) *schema.Attribute {
@@ -440,6 +511,16 @@ func New(s *Store) (*link.Frozen, error) {
 		Lifecycle:  schema.Lifecycle{Update: false, DetachOnDelete: true},
 		Attributes: map[string]*schema.Attribute{"id": str(false, true), "target": str(true, false)},
 	}, attachments{s})
+	_ = l.Resource("hook", schema.Resource{
+		Identity:  schema.Identity{Attributes: []string{"id"}},
+		Lifecycle: schema.Lifecycle{Update: true, Import: true},
+		Attributes: map[string]*schema.Attribute{
+			"id":             str(false, true),
+			"url":            str(true, false),
+			"secret_version": {Type: schema.TypeInt64, Optional: true},
+			"signing_secret": {Type: schema.TypeString, Computed: true, Sensitive: true, KeepPrior: &schema.KeepPrior{UnlessChanged: []string{"secret_version"}}},
+		},
+	}, hooks{s})
 	return l.Freeze()
 }
 
@@ -463,6 +544,20 @@ func (s *Store) SeedProfile(name, tier string) string {
 	s.profiles[id] = map[string]any{"id": id, "name": name, "description": nil, "region": nil, "tier": tier, "slug": slug(name), "revision": 1}
 	return id
 }
+
+// SeedHook creates a hook outside Terraform (for import tests) and returns
+// its ID.
+func (s *Store) SeedHook(url string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := s.newID("hook")
+	s.hooks[id] = url
+	s.secretN++
+	return id
+}
+
+// SecretsIssued counts the signing secrets the service has issued.
+func (s *Store) SecretsIssued() int { s.mu.Lock(); defer s.mu.Unlock(); return s.secretN }
 
 // Profiles returns how many profiles exist.
 func (s *Store) Profiles() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.profiles) }
