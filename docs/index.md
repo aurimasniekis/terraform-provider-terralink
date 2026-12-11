@@ -292,8 +292,8 @@ Attribute size value must be between 1 and 100, got: 500
 
 <div class="tl-status">
 
-::: warning Pre-release
-TerraLink has not had its first release yet and is **not production-ready**. The [project status](/project/status) page lists what is verified, what is still open, and what would change that.
+::: warning Early 0.x release
+TerraLink is an early 0.x release for evaluation and pilots, and is **not production-ready**. The [project status](/project/status) page lists what is verified, what is still open, and what would change that.
 :::
 
 </div>

@@ -20,11 +20,7 @@ Some features need a newer Terraform. Without one, everything else still works:
 
 ## From the Terraform Registry
 
-::: warning Not published yet
-TerraLink has not had its first release, so the Registry has no versions yet. Until it does, use one of the [local installs](#before-the-first-release) below.
-:::
-
-Once it is published, declare the provider as usual. Remember that the local name must equal your [type prefix](../introduction/concepts.md#type-prefix):
+Declare the provider as usual. Remember that the local name must equal your [type prefix](../introduction/concepts.md#type-prefix):
 
 ```hcl
 terraform {
@@ -39,7 +35,13 @@ terraform {
 
 `terraform init` downloads the provider, checks its signature and records it in `.terraform.lock.hcl`.
 
-## Before the first release
+::: warning Early 0.x release
+TerraLink is an early 0.x release for evaluation and pilots, not production-ready. Before 1.0, a minor version may change the protocol, the schema format or the provider configuration, so `~> 0.1` can take such a change. Pin an exact version for anything you depend on. See the [project status](../project/status.md).
+:::
+
+## Building from source / local mirror
+
+Use these to try an unreleased change, or when you cannot reach the Registry.
 
 ### Development override (fastest)
 

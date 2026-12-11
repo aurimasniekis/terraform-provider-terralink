@@ -78,7 +78,7 @@ _Last updated: 2026-12-10_
 | Runtime and schema-fetch tokens never appear in TerraLink's TRACE log lines, command output, state or the cache, including when authentication fails | e2e `TestCredentialsAreNeverLoggedOrStored` |
 | Oversized gateway responses are rejected | `internal/client` `TestOversizedResponseIsRejected` |
 | Release archives for 9 os/arch targets with `SHA256SUMS` and the Registry manifest. The darwin/arm64 archive installs like `terraform init` (checksums in the lock file) and applies, plans clean and destroys | `goreleaser release --snapshot` and `scripts/release-smoke.sh` (local run); the release-archive CI job (linux/amd64 in CI) passed on `main` (2026-12-10) |
-| No known vulnerabilities in reachable code in any module, using Go 1.27.4 | `govulncheck` (local run, DB of 2026-12-04). It found 11 issues, all fixed by dependency upgrades and the toolchain pin. |
+| No known vulnerabilities in reachable code in any module, using Go 1.27.5 | `govulncheck`. A local run with Go 1.27.4 (DB of 2026-12-04) found 11 issues, all fixed by dependency upgrades and the toolchain pin. The toolchain was later raised to Go 1.27.5 for standard-library fixes, and the security workflow passed on `main` with it (2026-12-11). |
 | Startup log lines (frozen Links and their digests) appear at `TF_LOG_PROVIDER=INFO` | `internal/plog` `TestRecordsParseLikeGoPlugin` and a manual Terraform run. They only appeared at DEBUG before the fix. |
 | Generated reference pages match the example definitions; escaping, prefix rewriting and identity rules | `examples` `TestGeneratedReferencePagesAreCurrent`, `sdk/docgen` tests, `cmd/terralink` `TestDocsCommand` |
 | `terralink validate` checks example HCL against the schema (syntax, unknown, read-only and missing required arguments) | `cmd/terralink` `TestValidateChecksExamples`, CI step on the example definitions |
@@ -111,4 +111,4 @@ These are run once per CI build (`-benchtime 1x`) so they keep compiling. CI doe
 - Windows behaviour (file locking, atomic rename) is covered only by the CI acceptance job, which fails CI when it breaks. It has not been checked by hand on Windows.
 - A prefix mismatch with `required_providers` is reported by Terraform before the provider is contacted, so the guidance can only live in the documentation.
 - Removing a Link type while state still references it is a hard Terraform error. Mitigations are `removed` tombstones and documentation.
-- The provider address is `aurimasniekis/terralink`. The GPG key and its secrets are configured, and the signing dry run passed on 2026-12-10. A real signed release has not happened yet.
+- The provider address is `aurimasniekis/terralink`. The GPG key and its secrets are configured, and the signing dry run passed on 2026-12-10. v0.1.0 is the first signed release (2026-12-11).

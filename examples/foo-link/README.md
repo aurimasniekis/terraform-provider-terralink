@@ -29,7 +29,7 @@ Foo Link is the reference Link. It manages **widgets** with:
 
 ## 1. Build and install the provider locally
 
-No release of `aurimasniekis/terralink` has been published yet, so install a local build with a Terraform `dev_overrides` CLI configuration. Run these commands from the repository root:
+Terraform installs the released provider from the Registry with `terraform init`. To run a local build instead, use a `dev_overrides` CLI configuration. Run these commands from the repository root:
 
 ```sh
 go build -o "$PWD/bin/terraform-provider-terralink" .

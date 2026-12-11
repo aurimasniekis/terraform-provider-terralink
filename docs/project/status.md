@@ -1,7 +1,7 @@
 # Project status
 
-::: danger Not production-ready yet
-TerraLink is **pre-release**. The engineering work is complete and verified locally and in CI, but the project has not been released, reviewed independently, or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+::: danger Not production-ready
+TerraLink is an **early 0.x release for evaluation and pilots**. The engineering work is complete and verified locally and in CI, and `v0.1.0` is released, but the project has not been reviewed independently or run in production. Use it for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 :::
 
 This page summarises the [readiness report](https://github.com/aurimasniekis/terraform-provider-terralink/blob/main/READINESS.md). The report has the full evidence for each criterion, and it is updated whenever a criterion changes.
@@ -13,7 +13,7 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 - **Published docs.** The documentation site is deployed to GitHub Pages by the docs workflow on `main` (2026-12-10).
 - **Real Terraform.** The acceptance and end-to-end suites pass on Terraform 1.6.6, 1.8.5, 1.10.5, 1.11.4, 1.12.2 and 1.17.0. Write-only attributes were exercised on 1.11 and resource identity on 1.12, the first versions with those features.
 - **Soak test.** A 20-minute run through Terraform made 50,352 gateway requests with 2,334 injected failures (unavailable, rate-limited and lost responses). It produced no duplicate or lost objects, no drift and no leaks.
-- **Security.** A [threat model](../architecture/threat-model.md) ties every control to a test. `govulncheck` reports no reachable vulnerabilities in any module.
+- **Security.** A [threat model](../architecture/threat-model.md) ties every control to a test. `govulncheck` reports no reachable vulnerabilities in any module, and the security workflow passed on `main` with Go 1.27.5 (2026-12-11).
 - **Open protocol.** An independent Python implementation, built from the specification alone, passes the same conformance suite as the Go SDK.
 - **Release pipeline.** Release archives are built, installed the way `terraform init` installs them, and applied, by a smoke test.
 
@@ -21,15 +21,13 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 
 | Criterion | Status |
 |---|---|
-| Signed release on the Terraform Registry | Signing key and secrets are configured, and the signing dry run passed (2026-12-10); waiting for the first signed release and the Registry listing |
-| SDK and adapter modules tagged | Waiting for the first release |
 | Independent security review | Not done |
 | Outside review of protocol v1 and `terralink.schema/v1` before 1.0 | Not done |
 | A real (non-example) Link in production | Not yet |
 
 ## Road to 1.0
 
-1. **`v0.1.0`.** A signed Registry release, with the SDK tagged `sdk/v0.1.0`.
+1. **`v0.1.0`** (done, 2026-12-11). A signed Registry release, with the SDK tagged `sdk/v0.1.0` and the adapter modules tagged `v0.1.0`.
 2. **Pilot.** At least one real service Link used by a real team. Feedback on the protocol and schema format.
 3. **Review.** An independent security review of the provider and protocol.
 4. **`v1.0.0`.** Protocol v1 and `terralink.schema/v1` declared stable, with compatibility guarantees from then on.
