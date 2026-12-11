@@ -142,6 +142,10 @@ resource "tl_db_user" "app" {
 
 The handler reads the value from `req.Config`. Planned and prior values are always null, and the SDK clears it from returned state.
 
+### Free-form JSON
+
+There is no "any" or free-form object type. Use a `string` attribute that users fill with `jsonencode(...)`, and return it exactly as received. See [Patterns](./patterns.md#free-form-objects-and-json).
+
 ## Documentation
 
 Every level carries documentation that reaches users through Terraform tooling. The provider sets `Description` and `MarkdownDescription` from it.

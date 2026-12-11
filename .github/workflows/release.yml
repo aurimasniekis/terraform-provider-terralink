@@ -92,6 +92,9 @@ jobs:
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
           passphrase: ${{ secrets.PASSPHRASE }}
+      - name: Pick the version tag for the snapshot
+        # A sdk/* tag on HEAD would otherwise be picked up as the current tag.
+        run: echo "GORELEASER_CURRENT_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)" >> "$GITHUB_ENV"
       - name: Signing dry run (snapshot, no publish)
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

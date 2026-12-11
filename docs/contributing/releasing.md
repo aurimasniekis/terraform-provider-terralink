@@ -22,11 +22,14 @@ Still to do once, at the first release: [add the provider in the Registry](#_6-f
 ## Checking a release locally
 
 ```sh
+# An sdk/* tag can sit on HEAD (the SDK is tagged on the release commit). Name the provider tag
+# the snapshot should be based on, or GoReleaser takes the sdk/* tag as the current tag and fails.
+export GORELEASER_CURRENT_TAG=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)
 goreleaser release --snapshot --clean --skip=sign   # every os/arch archive, SHA256SUMS, manifest
 scripts/release-smoke.sh                            # installs the local archive like `terraform init` and runs apply/destroy
 ```
 
-CI runs both on every push (the `release-snapshot` job).
+CI runs both on every push (the `release-snapshot` job, which sets `GORELEASER_CURRENT_TAG` the same way).
 
 ## Release runbook
 
