@@ -91,6 +91,18 @@ provider_installation {
 
 Then pin the exact version in `required_providers` and run `terraform init` as normal. The lock file records the archive's checksum.
 
+Two things look different from a Registry install:
+
+- `terraform init` reports the provider as `(unauthenticated)`. Terraform can only verify the signature of packages that come from a registry, so it shows that for every filesystem mirror. The archive's checksum is still recorded in `.terraform.lock.hcl`.
+- The lock file holds checksums for the local platform only. To let other platforms (a CI runner, a colleague's laptop) use the same lock file, add their checksums:
+
+  ```sh
+  terraform providers lock -fs-mirror=/absolute/path/to/mirror \
+    -platform=linux_amd64 -platform=darwin_arm64
+  ```
+
+  Put an archive for each of those platforms in the mirror first.
+
 ## Private mirrors and air-gapped networks
 
 The provider is a single static binary and fetches nothing at install time. In a restricted network:

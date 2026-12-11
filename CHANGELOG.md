@@ -8,11 +8,22 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - A new error code, `contract_violation` (HTTP 500, never retried), reports a gateway result that breaks the Link contract: an unknown attribute, a wrong type, a null required value, or a changed planned value. The SDK used `internal` for these before, so anything matching `internal` from SDK gateways for this case sees the new code.
 - The SDK compares planned and returned values at any depth. A changed planned value is reported at the deepest differing element, with its JSON Pointer in `path` and both values in the detail (`planned null, returned "high"`). Scalars are printed in full and whole collections up to 2 KiB. Sensitive values print as `(sensitive value)` and write-only values are never read or printed. `link.CheckPlannedPreserved` uses the same check.
+- The conformance suite supports write-only attributes. It sends their values in `config` only, plans and passes them as null, and fails a gateway that returns a value for one, naming the attribute without printing the value.
+- New `link.PermissionDenied` and `link.Unauthenticated` helpers answer with the existing `permission_denied` (403) and `unauthenticated` (401) codes.
+- A definition with a field this version does not know now fails with a hint to upgrade the TerraLink provider or the `terralink` CLI, instead of only the bare unknown-field error.
 - The conformance suite and `terralink conformance` now delete every object they created, even when a contract check fails mid-case or the run is cancelled. Cleanup failures are reported in their own section and fail the run.
 
 ### Provider
 
 - The "changed a planned value" error now names the nested attribute, attaches to it (lists, maps and nested attributes; a set element attaches to the set), prints the planned and returned values with the same redaction, and shows `contract_violation` as its error code. Gateway diagnostics with a nested `path` attach to the nested attribute too.
+
+### Release
+
+- Snapshot builds (the CI `release-snapshot` job and the signing dry run) work when an `sdk/*` tag points at HEAD. They set `GORELEASER_CURRENT_TAG` to the nearest `v*` tag, and the release guide shows the same for local snapshots.
+
+### Documentation
+
+- New Patterns page in the authoring guide: optimistic concurrency with a revision, mounting under a path prefix, and free-form JSON attributes. The installation guide explains `(unauthenticated)` and locking several platforms for filesystem mirrors.
 
 ## [0.1.0] - 2026-12-11
 

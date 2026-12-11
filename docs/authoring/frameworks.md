@@ -79,6 +79,8 @@ fiberadapter.Mount(grp, g)
 
 Instead of `http.StripPrefix`, you can create the gateway with `gateway.WithPathPrefix("/terraform")` and mount it unchanged.
 
+Discovery is then served at `/terraform/.well-known/terralink`, and the provider's `endpoint` is the prefix (`https://api.example.com/terraform`). See [Patterns](./patterns.md#mounting-under-a-path-prefix).
+
 ### Anything else
 
 `g.Dispatch` is the framework-neutral core that the adapters use. Translate your framework's request into a `gateway.Request`, and the returned `gateway.Response` back:
