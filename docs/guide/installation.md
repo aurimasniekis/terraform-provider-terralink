@@ -27,7 +27,7 @@ terraform {
   required_providers {
     tl = {
       source  = "aurimasniekis/terralink"
-      version = "~> 0.1"
+      version = "~> 0.2"
     }
   }
 }
@@ -36,7 +36,7 @@ terraform {
 `terraform init` downloads the provider, checks its signature and records it in `.terraform.lock.hcl`.
 
 ::: warning Early 0.x release
-TerraLink is an early 0.x release for evaluation and pilots, not production-ready. Before 1.0, a minor version may change the protocol, the schema format or the provider configuration, so `~> 0.1` can take such a change. Pin an exact version for anything you depend on. See the [project status](../project/status.md).
+TerraLink is an early 0.x release for evaluation and pilots, not production-ready. Before 1.0, a minor version may change the protocol, the schema format or the provider configuration, so `~> 0.2` can take such a change. Pin an exact version for anything you depend on. See the [project status](../project/status.md).
 :::
 
 ## Building from source / local mirror

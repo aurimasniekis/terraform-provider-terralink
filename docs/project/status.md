@@ -16,6 +16,7 @@ This page summarises the [readiness report](https://github.com/aurimasniekis/ter
 - **Security.** A [threat model](../architecture/threat-model.md) ties every control to a test. `govulncheck` reports no reachable vulnerabilities in any module, and the security workflow passed on `main` with Go 1.27.5 (2026-12-11).
 - **Open protocol.** An independent Python implementation, built from the specification alone, passes the same conformance suite as the Go SDK.
 - **Release pipeline.** Release archives are built, installed the way `terraform init` installs them, and applied, by a smoke test.
+- **Registry.** `v0.1.0` and `v0.2.0` are signed and listed on the Terraform Registry. `terraform init` installs both from an empty directory (checked 2026-12-15), and `go install` of `cmd/terralink@v0.2.0` works.
 
 ## What is still open
 
