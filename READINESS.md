@@ -1,16 +1,15 @@
 # Production readiness
 
-_Last assessed 2026-12-11._
+_Last assessed 2026-12-15._
 
 ## Verdict
 
-**Not production-ready yet.** The engineering work is complete, and everything that can be verified on one machine or in CI has been. Code, tests, documentation and release tooling are at release-candidate quality. What is missing is evidence that only exists after publishing, plus outside review:
+**Not production-ready yet.** The engineering work is complete, and everything that can be verified on one machine or in CI has been. Code, tests, documentation and release tooling are at release-candidate quality. What is missing is outside review and real use:
 
-1. The first release, `v0.1.0`, is the first signed release (2026-12-11). It comes with the tagged SDK and adapter modules. The signing dry run passed on 2026-12-10, so the key and secrets work. Criteria 8 and 9 below are updated once the release is verified.
-2. No independent security review has been done.
-3. No real service has run a Link in production.
+1. No independent security review has been done.
+2. No real service has run a Link in production.
 
-Item 1 is mechanical: the Registry listing is set up by the operator, and the signing dry run is already done. Items 2 and 3 need people outside this project. Until all GA criteria below are met, TerraLink should be used for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
+Both need people outside this project. The signed releases `v0.1.0` and `v0.2.0` are listed on the Terraform Registry, so criteria 8 and 9 are met. Until all GA criteria below are met, TerraLink should be used for evaluation and pilots, with pinned definitions and a committed `.terralink.cache`.
 
 ## GA criteria
 
@@ -23,8 +22,8 @@ Item 1 is mechanical: the Registry listing is set up by the operator, and the si
 | 5 | Threat model, with every control tied to a test | ✅ Met | [Threat model](docs/architecture/threat-model.md) |
 | 6 | No known reachable vulnerabilities | ✅ Met | `govulncheck` was clean on all five modules with Go 1.27.4 (local run, 2026-12-10). The toolchain was then raised to Go 1.27.5 to pick up standard-library vulnerability fixes. The security workflow, which runs `govulncheck` on every push and pull request to `main`, passed on `e1e8a29` (2026-12-10, Go 1.27.4) and again after the bump, on `8a7e0ae` and `413b74c` (2026-12-11, Go 1.27.5). The weekly scheduled scan is configured. The Dependabot alerts for the docs site's dev-server dependencies (vite and esbuild), which are outside `govulncheck`'s scope, were fixed in #8. |
 | 7 | Independent security review of the provider and the protocol | ❌ Not met | None has been done. |
-| 8 | Signed release on the Terraform Registry, installed from the Registry and smoke-tested | ❌ Not met | Archives, checksums and the manifest are built, installed and applied locally (`scripts/release-smoke.sh`), and the release-archive CI job passed on `main` (2026-12-10). The signing key and secrets are configured, and the signing dry run passed on 2026-12-10. Still unmet: blocked on the first tagged release and the Registry listing. |
-| 9 | SDK and adapter modules tagged; adapters free of `replace` directives | ❌ Not met | Blocked on the first release. |
+| 8 | Signed release on the Terraform Registry, installed from the Registry and smoke-tested | ✅ Met | `v0.1.0` and `v0.2.0` (both signed 2026-12-11) are listed on the Terraform Registry. Checked 2026-12-15 from empty directories with Terraform 1.17.0 on linux/amd64: `terraform init` with `version = "~> 0.2"` installed `v0.2.0`, and with `version = "0.1.0"` installed `v0.1.0`. Terraform reported both as signed (`self-signed`: signed by the namespace's own key, not HashiCorp's), and it checks the archive against the signed `SHA256SUMS`. The release-archive CI job and `scripts/release-smoke.sh` cover the archive itself. |
+| 9 | SDK and adapter modules tagged; adapters free of `replace` directives | ✅ Met | Tags `sdk/v0.1.0`, `sdk/v0.2.0`, `sdk/adapters/fasthttp/v0.1.0`, `sdk/adapters/fasthttp/v0.2.0`, `sdk/adapters/fiber/v0.1.0` and `sdk/adapters/fiber/v0.2.0` exist. The Go module proxy serves all of them (`go list -m` from an empty module, 2026-12-15). No adapter `go.mod` has a `replace` directive. The root module's dev-cycle `replace` is restored after the release, as the runbook's step 9 says. |
 | 10 | Documentation for users, Link authors and operators, published | ✅ Met | The site builds with a dead-link check and versioning, and covers all three audiences: an introduction, task guides, authoring for Go and any language, a reference and project pages. It was reviewed in a browser. Deployed to GitHub Pages by the docs workflow on `main` (2026-12-10). External links are not checked. |
 | 11 | Protocol v1 and `terralink.schema/v1` reviewed for stability before 1.0 | ❌ Not met | Both are specified (OpenAPI, JSON Schema, canonical-form vectors) and have conformance suites. A second implementation in Python, built from the specification alone, passes them, and the four mismatches it found are fixed. Nobody outside the project has reviewed them. |
 | 12 | At least one real (non-example) Link in production use | ❌ Not met | Only the example Links (Foo, Platform) and the test Link (Ops) exist. |
@@ -50,5 +49,4 @@ These are by design, and documented:
 
 ## What would change the verdict
 
-1. The signing dry run has passed (2026-12-10). Next, cut `v0.1.0` and tag `sdk/v0.1.0`, then publish and list the release. That closes 8 and 9.
-2. Pilot one real service Link with a team, and commission a security review (criteria 7, 11 and 12). Then release 1.0.0.
+1. Pilot one real service Link with a team, and commission a security review (criteria 7, 11 and 12). Then release 1.0.0.

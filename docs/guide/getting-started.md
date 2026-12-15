@@ -57,7 +57,7 @@ terraform {
   required_providers {
     tl = {
       source  = "aurimasniekis/terralink"
-      version = "~> 0.1"
+      version = "~> 0.2"
     }
   }
 }

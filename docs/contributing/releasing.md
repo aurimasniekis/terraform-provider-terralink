@@ -15,9 +15,8 @@ These were completed before the first release and need no repeating:
 
 - The GPG signing key exists, and its armored private key and passphrase are stored as the `GPG_PRIVATE_KEY` and `PASSPHRASE` repository secrets.
 - The public key is registered in the `aurimasniekis` namespace in the Terraform Registry.
+- The provider is added in the Terraform Registry (`aurimasniekis/terralink`). Step 6 of the runbook below is the procedure.
 - GitHub Pages deploys from GitHub Actions.
-
-Still to do once, at the first release: [add the provider in the Registry](#_6-first-release-only-add-the-provider-in-the-registry).
 
 ## Checking a release locally
 
